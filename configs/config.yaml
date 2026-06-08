@@ -1,0 +1,199 @@
+data:
+  source: synthetic
+
+  synthetic:
+    n_signals_per_class: 50
+    random_seed: 42
+    defect_types:
+      - ideal                    
+      - contamination            
+      - amplitude_loss           
+      - noise                  
+      - phase_imbalance          
+      - contamination_amplitude  
+      - contamination_noise     
+      - contamination_phase      
+      - amplitude_noise          
+      - amplitude_phase          
+      - noise_phase              
+      - cont_ampl_noise        
+      - cont_ampl_phase        
+      - cont_noise_phase         
+      - ampl_noise_phase  
+
+    parameter_ranges:
+      contamination:
+        h2_amplitude: [0.01, 0.05]
+        h3_amplitude: [0.005, 0.03]
+      amplitude_loss:
+        drop_ratio: [0.85, 0.95]
+        asymmetry: [-0.15, 0.15]
+      noise:
+        noise_std: [0.01, 0.02]
+      phase_imbalance:
+        phase_shift_deg: [5, 35]
+        dc_offset_sin: [0.05, 0.2]
+        dc_offset_cos: [0.05, 0.2]       
+    
+  real:
+    raw_dir: data/real/raw
+    processed_dir: data/real/processed
+    file_pattern: null  # null = all files, or e.g. "*.npz"
+
+
+signal:
+  fs: 200000           # Sampling frequency, Hz
+  f_sig: 2000          # Fundamental frequency, Hz
+  duration: 0.02        # Recording duration, s
+  lut_size: 4096        # LUT size for signal generation
+
+features:
+  # Feature extraction method: 'classical' or 'autoencoder'
+  method: classical
+  
+  classical:
+    show_lut: true        
+    show_analysis: false   
+    show_plots: false    
+    save_plots: true 
+    max_harmonic: 5
+    normalize: true
+    normalization_method: standard  
+    remove_low_variance: false
+    variance_threshold: 0.01
+    
+  autoencoder:
+    latent_dim: 32
+    epochs: 100
+    batch_size: 32
+    validation_split: 0.2
+    input_signal_length: 4096
+
+anomaly_detection:
+  # Binary classification: normal (class 0) vs anomaly (classes 1-14)
+  normal_class: 0
+  anomaly_classes: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
+
+  multiclass: false
+  
+  models:
+    - name: One-Class SVM (RBF)
+      type: ocsvm
+      params:
+        nu: 0.1
+        kernel: rbf
+        gamma: scale
+    
+    - name: One-Class SVM (Linear)
+      type: ocsvm
+      params:
+        nu: 0.1
+        kernel: linear
+    
+    - name: Isolation Forest
+      type: isolation_forest
+      params:
+        n_estimators: 100
+        contamination: 0.1
+        random_state: 42
+    
+    - name: Isolation Forest (200 trees)
+      type: isolation_forest
+      params:
+        n_estimators: 200
+        contamination: 0.1
+        random_state: 42
+    
+    - name: Local Outlier Factor
+      type: lof
+      params:
+        n_neighbors: 20
+        contamination: 0.1
+        novelty: true
+    
+    - name: Autoencoder (Reconstruction Error)
+      type: autoencoder
+      params:
+        threshold_percentile: 95
+
+  evaluation:
+    test_size: 0.3              
+    metric: f1_score            
+    cv_folds: 5                 
+    pos_label: -1              
+
+defect_classes:
+  0:
+    name: Ideal
+    combination: none
+    description: Normal signal without defects
+  1:
+    name: Contamination
+    combination: "1"
+    description: Optics contamination causing THD increase
+  2:
+    name: Amplitude Loss
+    combination: "2"
+    description: Signal amplitude reduction
+  3:
+    name: Noise
+    combination: "3"
+    description: Increased noise level
+  4:
+    name: Phase Imbalance
+    combination: "4"
+    description: Phase shift and DC offset
+  5:
+    name: Contamination + Amplitude Loss
+    combination: "1+2"
+    description: Combined contamination and amplitude loss
+  6:
+    name: Contamination + Noise
+    combination: "1+3"
+    description: Combined contamination and noise
+  7:
+    name: Contamination + Phase Imbalance
+    combination: "1+4"
+    description: Combined contamination and phase imbalance
+  8:
+    name: Amplitude Loss + Noise
+    combination: "2+3"
+    description: Combined amplitude loss and noise
+  9:
+    name: Amplitude Loss + Phase Imbalance
+    combination: "2+4"
+    description: Combined amplitude loss and phase imbalance
+  10:
+    name: Noise + Phase Imbalance
+    combination: "3+4"
+    description: Combined noise and phase imbalance
+  11:
+    name: Contamination + Amplitude Loss + Noise
+    combination: "1+2+3"
+    description: Triple defect
+  12:
+    name: Contamination + Amplitude Loss + Phase Imbalance
+    combination: "1+2+4"
+    description: Triple defect
+  13:
+    name: Contamination + Noise + Phase Imbalance
+    combination: "1+3+4"
+    description: Triple defect
+  14:
+    name: Amplitude Loss + Noise + Phase Imbalance
+    combination: "2+3+4"
+    description: Triple defect
+
+output:
+  results_dir: results         
+  models_dir: models           
+  plots_dir: outputs/plots     
+  save_models: true            
+  save_plots: true             
+  save_features: true          
+  verbose: true                       
+
+logging:
+  level: INFO                   
+  file: logs/analysis.log     
+  format: "%(asctime)s - %(name)s - %(levelname)s - %(message)s"
