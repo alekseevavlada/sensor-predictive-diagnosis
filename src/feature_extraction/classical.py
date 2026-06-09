@@ -1,6 +1,8 @@
 # src/feature_extraction/classical.py
 
 import numpy as np
+import matplotlib
+matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from sklearn.preprocessing import StandardScaler, MinMaxScaler
 from scipy.signal import windows, hilbert
@@ -640,23 +642,29 @@ class ClassicalFeatureExtractor:
         
         if source == 'synthetic':
             data_dir = 'data/synthetic/raw'
-            labels_file = 'data/synthetic/labels/labels.csv'
-            
+            labels_file = os.path.join(self.BASE_DIR, 'data', 'synthetic', 'labels', 'labels.csv')
             if not os.path.exists(data_dir):
                 raise FileNotFoundError(f"Synthetic data not found: {data_dir}. Run 'python src/generate_signals.py' first.")
-
+            
+            label_map = {}
             if os.path.exists(labels_file):
-                labels_df = pd.read_csv(labels_file, sep=';')
-                label_map = dict(zip(labels_df['signal_id'], labels_df['class_label']))
-            else:
-                label_map = {}
- 
+                try:
+                    labels_df = pd.read_csv(labels_file, sep=';')
+                    label_map = dict(zip(labels_df['signal_id'], labels_df['class_label']))
+                except Exception as e:
+                    print(f"Warning: Could not load labels file: {e}")
+
             for fname in sorted(os.listdir(data_dir)):
                 if fname.endswith('.npz'):
                     data = np.load(os.path.join(data_dir, fname), allow_pickle=True)
                     signals.append((data['sin_float'], data['cos_float']))
                     sid = fname.replace('.npz', '')
-                    labels.append(label_map.get(sid, -1))
+                    if label_map:
+                        lbl = label_map.get(sid, fname.split('_')[0])
+                    else:
+                        lbl = fname.split('_')[0]
+                    
+                    labels.append(lbl)
                     filenames.append(fname)
 
         elif source == 'real':
@@ -713,10 +721,9 @@ class ClassicalFeatureExtractor:
             X_list.append(self.extract_feature_vector(s, c))
 
         X = np.array(X_list)
-
         df = pd.DataFrame(X, columns=self.get_feature_names())
         df.insert(0, 'filename', fnames)
-        df['label'] = y
+        df.insert(1, 'class_label', y)
 
         if self.normalize:
             scaler = StandardScaler() if self.norm_method == 'standard' else MinMaxScaler()
@@ -762,7 +769,7 @@ class ClassicalFeatureExtractor:
     
     def run_pipeline(self, show_lut: bool = None, show_analysis: bool = None, 
                      show_plots: bool = None, save_plots: bool = True, 
-                     n_plots: int = None) -> pd.DataFrame:
+                     n_plots: int = None, plot_n: int = 10) -> pd.DataFrame:
         if show_lut is None:
             show_lut = self.show_lut
         if show_analysis is None:
@@ -783,21 +790,25 @@ class ClassicalFeatureExtractor:
         if save_plots or show_plots:
             if n_plots is None:
                 n_plots = len(signals)
+            else:
+                n_plots = min(n_plots, len(signals))
 
-            n_plot = min(n_plots, len(signals))
-            print(f"[ClassicalExtractor] Generating plots ({n_plot} signals)...")
+            plot_indices = list(range(0, n_plots, plot_n))
+            print(f"[ClassicalExtractor] Generating plots ({len(plot_indices)} signals)...")
 
             output_cfg = self.config.get('output', {})
             plots_base = output_cfg.get('plots_dir', 'outputs/plots')
             source_dir = 'synthetic' if self.source == 'synthetic' else 'real'
 
-            for i in range(n_plot):
+            for i in plot_indices:
+                if i >= len(signals):
+                    break
                 class_dir = f"class_{y[i]}"
                 save_dir = os.path.join(plots_base, source_dir, class_dir)
                 features, spectrum_data = self.extract_all_features(signals[i][0], signals[i][1])
                 base_name = os.path.splitext(fnames[i])[0]
                 filename = f"{base_name}.png"
-                title = f"{fnames[i]} (Class: {y[i]})" if y[i] >= 0 else fnames[i]
+                title = f"{fnames[i]} (Class: {y[i]})" 
     
                 self.plot_signals(
                     title=title,
@@ -854,5 +865,6 @@ if __name__ == "__main__":
         show_analysis=False,  
         show_plots=False,  
         save_plots=True,   
-        n_plots=None           
+        n_plots=None,
+        plot_n=10          
     )

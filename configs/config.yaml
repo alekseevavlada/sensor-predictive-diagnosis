@@ -70,47 +70,12 @@ features:
     input_signal_length: 4096
 
 anomaly_detection:
-  # Binary classification: normal (class 0) vs anomaly (classes 1-14)
   normal_class: 0
   anomaly_classes: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14]
 
   multiclass: false
   
   models:
-    - name: One-Class SVM (RBF)
-      type: ocsvm
-      params:
-        nu: 0.1
-        kernel: rbf
-        gamma: scale
-    
-    - name: One-Class SVM (Linear)
-      type: ocsvm
-      params:
-        nu: 0.1
-        kernel: linear
-    
-    - name: Isolation Forest
-      type: isolation_forest
-      params:
-        n_estimators: 100
-        contamination: 0.1
-        random_state: 42
-    
-    - name: Isolation Forest (200 trees)
-      type: isolation_forest
-      params:
-        n_estimators: 200
-        contamination: 0.1
-        random_state: 42
-    
-    - name: Local Outlier Factor
-      type: lof
-      params:
-        n_neighbors: 20
-        contamination: 0.1
-        novelty: true
-    
     - name: Autoencoder (Reconstruction Error)
       type: autoencoder
       params:
