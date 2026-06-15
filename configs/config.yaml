@@ -2,7 +2,7 @@ data:
   source: synthetic
 
   synthetic:
-    n_signals_per_class: 50
+    n_signals_per_class: 1200
     random_seed: 42
     defect_types:
       - ideal                    
@@ -22,9 +22,10 @@ data:
       - ampl_noise_phase  
 
     parameter_ranges:
+      skew: [0, 5.0]
       contamination:
-        h2_amplitude: [0.01, 0.05]
-        h3_amplitude: [0.005, 0.03]
+        h2_amplitude: [0.03, 0.05]
+        h3_amplitude: [0.02, 0.04]
       amplitude_loss:
         drop_ratio: [0.85, 0.95]
         asymmetry: [-0.15, 0.15]

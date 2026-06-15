@@ -769,7 +769,7 @@ class ClassicalFeatureExtractor:
     
     def run_pipeline(self, show_lut: bool = None, show_analysis: bool = None, 
                      show_plots: bool = None, save_plots: bool = True, 
-                     n_plots: int = None, plot_n: int = 10) -> pd.DataFrame:
+                     n_plots: int = None, plot_n: int = 100) -> pd.DataFrame:
         if show_lut is None:
             show_lut = self.show_lut
         if show_analysis is None:
@@ -866,5 +866,5 @@ if __name__ == "__main__":
         show_plots=False,  
         save_plots=True,   
         n_plots=None,
-        plot_n=10          
+        plot_n=100          
     )
