@@ -1,3 +1,4 @@
+# config.yaml
 data:
   source: synthetic
 
@@ -43,10 +44,10 @@ data:
 
 
 signal:
-  fs: 200000           # Sampling frequency, Hz
-  f_sig: 2000          # Fundamental frequency, Hz
-  duration: 0.02        # Recording duration, s
-  lut_size: 4096        # LUT size for signal generation
+  fs: 200000         
+  f_sig: 2000         
+  duration: 0.02       
+  lut_size: 4096        
 
 features:
   # Feature extraction method: 'classical' or 'autoencoder'

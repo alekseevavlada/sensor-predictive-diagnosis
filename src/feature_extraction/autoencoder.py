@@ -1,5 +1,4 @@
 # src/feature_extraction/autoencoder.py 
-
 import warnings
 warnings.filterwarnings('ignore')
 warnings.filterwarnings('ignore', category=DeprecationWarning)

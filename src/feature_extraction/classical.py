@@ -1,5 +1,4 @@
 # src/feature_extraction/classical.py
-
 import numpy as np
 import matplotlib
 matplotlib.use('Agg')
@@ -49,8 +48,6 @@ class ClassicalFeatureExtractor:
         self.t = np.arange(int(self.fs * self.duration)) / self.fs
         self.phase = 2 * np.pi * self.f_sig * self.t
         self.sin_lut, self.cos_lut, self.lut_theta = self._generate_lut()
-        
-        print(f"[ClassicalExtractor] Initialized: source={self.source}, fs={self.fs}, f_sig={self.f_sig}")
 
     def _find_config(self) -> str:
         candidates = [

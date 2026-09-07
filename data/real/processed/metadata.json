@@ -1,0 +1,16 @@
+{
+  "total_episodes": 270,
+  "total_features": 69,
+  "archives_processed": 1,
+  "rotation_directions": {
+    "-1": 270
+  },
+  "mean_thd_sin": 171.8880948899655,
+  "mean_ellipticity": 0.4461531267191358,
+  "config": {
+    "fs": 200000,
+    "f_sig": 2000,
+    "raw_dir": "c:\\Users\\valekseeva\\Documents\\GitHub\\sensor-predictive-diagnosis\\data/real/raw",
+    "processed_dir": "c:\\Users\\valekseeva\\Documents\\GitHub\\sensor-predictive-diagnosis\\data/real/processed"
+  }
+}
