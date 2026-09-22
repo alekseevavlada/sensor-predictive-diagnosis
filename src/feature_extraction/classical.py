@@ -49,6 +49,31 @@ class ClassicalFeatureExtractor:
         self.phase = 2 * np.pi * self.f_sig * self.t
         self.sin_lut, self.cos_lut, self.lut_theta = self._generate_lut()
 
+        # Расширенная карта соответствия имен признаков реальных данных синтетическим
+        self.real_to_synthetic_feature_map = {
+            'sin_THD_percent': 'thd_sin_percent',
+            'cos_THD_percent': 'thd_cos_percent',
+            'sin_THD_dB': 'thd_sin_db',
+            'cos_THD_dB': 'thd_cos_db',
+            'sin_DC_level': 'dc_level_sin',
+            'cos_DC_level': 'dc_level_cos',
+            'sin_H2_amplitude': 'amplitude_h2_sin',
+            'cos_H2_amplitude': 'amplitude_h2_cos',
+            'sin_H3_amplitude': 'amplitude_h3_sin',
+            'cos_H3_amplitude': 'amplitude_h3_cos',
+            'sin_H4_amplitude': 'amplitude_h4_sin',
+            'cos_H4_amplitude': 'amplitude_h4_cos',
+            'sin_H5_amplitude': 'amplitude_h5_sin',
+            'cos_H5_amplitude': 'amplitude_h5_cos',
+            
+            # Time Domain 
+            'sin_RMS': 'sin_rms',
+            'cos_RMS': 'cos_rms',
+            
+            # Ellipse
+            'ellipse_rotation_angle_deg': 'ellipse_rotation_deg',
+        }
+
     def _find_config(self) -> str:
         candidates = [
             os.path.join(self.BASE_DIR, 'configs', 'config.yaml'),
@@ -71,6 +96,7 @@ class ClassicalFeatureExtractor:
             if cfg is not None:
                 print(f"[ClassicalExtractor] Loaded config: {config_path}")
                 return cfg
+        return {}
             
     def _generate_lut(self) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
         lut_theta = np.linspace(0, 2*np.pi, self.lut_size, endpoint=False)
@@ -137,7 +163,7 @@ class ClassicalFeatureExtractor:
 
     def print_analysis(self, signal_name: str, sin_sig: np.ndarray, cos_sig: np.ndarray) -> Tuple[Dict, Dict]:
         sin_float = self.adc_to_float(sin_sig) if sin_sig.dtype == np.uint16 else sin_sig
-        cos_float = self.adc_to_float(cos_sig) if cos_sig.dtype == np.uint16 else cos_sig
+        cos_float = self.adc_to_float(cos_sig) if cos_sig.dtype == np.uint16 else cos_float
         
         features, spectrum_data = self.extract_all_features(sin_float, cos_float)
         
@@ -169,16 +195,6 @@ class ClassicalFeatureExtractor:
              f"{features['amplitude_h1_cos']:.4f}", 
              f"{features['amplitude_h1_sin_db']:.1f} dB", 
              f"{features['amplitude_h1_cos_db']:.1f} dB"],
-            ["H2 Amplitude", 
-             f"{features['amplitude_h2_sin']:.6f}", 
-             f"{features['amplitude_h2_cos']:.6f}", 
-             f"{features['amplitude_h2_sin_db']:.1f} dB", 
-             f"{features['amplitude_h2_cos_db']:.1f} dB"],
-            ["H3 Amplitude", 
-             f"{features['amplitude_h3_sin']:.6f}", 
-             f"{features['amplitude_h3_cos']:.6f}", 
-             f"{features['amplitude_h3_sin_db']:.1f} dB", 
-             f"{features['amplitude_h3_cos_db']:.1f} dB"],
         ]
         
         headers_spec = ['Parameter', 'SIN Value', 'COS Value', 'SIN (dB)', 'COS (dB)']
@@ -195,9 +211,7 @@ class ClassicalFeatureExtractor:
             ["Kurtosis", f"{features['sin_kurtosis']:.4f}", f"{features['cos_kurtosis']:.4f}"],
             ["Skewness", f"{features['sin_skewness']:.4f}", f"{features['cos_skewness']:.4f}"],
             ["RMS", f"{features['sin_rms']:.4f}", f"{features['cos_rms']:.4f}"],
-            ["Peak-to-Peak", f"{features['sin_peak_to_peak']:.4f}", f"{features['cos_peak_to_peak']:.4f}"],
             ["Crest Factor", f"{features['sin_crest_factor']:.4f}", f"{features['cos_crest_factor']:.4f}"],
-            ["Envelope Mean", f"{features['sin_envelope_mean']:.4f}", f"{features['cos_envelope_mean']:.4f}"],
         ]
         
         headers_time = ['Parameter', 'SIN Channel', 'COS Channel']
@@ -211,12 +225,10 @@ class ClassicalFeatureExtractor:
         ellipse_table = [
             ["Center X (SIN offset)", f"{features['ellipse_center_x']:.4f}"],
             ["Center Y (COS offset)", f"{features['ellipse_center_y']:.4f}"],
-            ["Semi-major Axis (A)", f"{features['ellipse_semi_major']:.4f}"],
-            ["Semi-minor Axis (B)", f"{features['ellipse_semi_minor']:.4f}"],
             ["Phase Shift", f"{features['ellipse_phase_shift_deg']:.2f}°"],
             ["Rotation Angle", f"{features['ellipse_rotation_deg']:.2f}°"],
-            ["Ellipticity (B/A)", f"{features['ellipse_ellipticity']:.4f}"],
-            ["Ellipse Area", f"{features['ellipse_area']:.4f}"],
+            ["Ellipticity", f"{features['ellipse_ellipticity']:.4f}"],
+            ["Fitting Quality", f"{features['ellipse_fitting_quality']:.4f}"],
         ]
         
         print(tabulate(ellipse_table, headers=['Parameter', 'Value'], tablefmt='grid',
@@ -228,7 +240,7 @@ class ClassicalFeatureExtractor:
                      features: Dict = None, spectrum_data: Dict = None, xlim: Tuple = None,
                      show: bool = True, save: bool = True, save_dir: str = None, filename: str = None) -> str:
         sin_float = self.adc_to_float(sin_sig) if sin_sig.dtype == np.uint16 else sin_sig
-        cos_float = self.adc_to_float(cos_sig) if cos_sig.dtype == np.uint16 else cos_sig
+        cos_float = self.adc_to_float(cos_sig) if cos_sig.dtype == np.uint16 else cos_float
         
         if features is None or spectrum_data is None:
             features, spectrum_data = self.extract_all_features(sin_float, cos_float)
@@ -239,8 +251,6 @@ class ClassicalFeatureExtractor:
             xlim = (0, 2 * (1000 / self.f_sig))
 
         t_ms = 1000 * self.t 
-        mask = (t_ms >= xlim[0]) & (t_ms <= xlim[1])
-
         mask = (1000*self.t >= xlim[0]) & (1000*self.t <= xlim[1])
         t_win = 1000*self.t[mask]
         sin_win = sin_float[mask]
@@ -272,11 +282,11 @@ class ClassicalFeatureExtractor:
         axs[1, 0].scatter(sin_win, cos_win, s=1, c=t_win)
         
         theta_ellipse = np.linspace(0, 2*np.pi, 100)
-        a = features['ellipse_semi_major']
-        b = features['ellipse_semi_minor']
+        a = features.get('ellipse_semi_major', 1.0)
+        b = features.get('ellipse_semi_minor', 1.0)
         x0 = features['ellipse_center_x']
         y0 = features['ellipse_center_y']
-        phi = np.deg2rad(features['ellipse_rotation_deg'])
+        phi = np.deg2rad(features.get('ellipse_rotation_deg', 0))
         
         x_ellipse = x0 + a*np.cos(theta_ellipse)*np.cos(phi) - b*np.sin(theta_ellipse)*np.sin(phi)
         y_ellipse = y0 + a*np.cos(theta_ellipse)*np.sin(phi) + b*np.sin(theta_ellipse)*np.cos(phi)
@@ -338,7 +348,6 @@ class ClassicalFeatureExtractor:
         return saved_path
 
     def calculate_THD(self, buffer: np.ndarray, freq: float, fs: float = None, max_harmonic: int = None) -> Tuple:
-        """Calculate THD and spectral characteristics (Application 1)"""
         if fs is None:
             fs = self.fs
         if max_harmonic is None:
@@ -359,7 +368,7 @@ class ClassicalFeatureExtractor:
         full_spectrum = 2.0 * np.abs(Y) / win_sum
 
         k1 = int(round(freq * n_sync / fs))
-        if k1 < 1 or k1 >= len(Y): return 0.0, {}
+        if k1 < 1 or k1 >= len(Y): return 0.0, {}, freq_axis, full_spectrum
 
         A1 = 2.0 * np.abs(Y[k1]) / win_sum
 
@@ -368,7 +377,7 @@ class ClassicalFeatureExtractor:
             'amplitude': A1,
             'frequency': freq_axis[k1],
             'bin': k1,
-                'amplitude_db': 20 * np.log10(A1) if A1 > 0 else -np.inf
+            'amplitude_db': 20 * np.log10(A1) if A1 > 0 else -np.inf
         }
             
         harm_amps = []
@@ -403,7 +412,6 @@ class ClassicalFeatureExtractor:
         return thd_percent, harmonic_info, freq_axis, full_spectrum
 
     def extract_spectral_features(self, sin_float: np.ndarray, cos_float: np.ndarray) -> Dict:
-        """Extract time-domain statistical features"""
         thd_sin, harm_sin, _, _ = self.calculate_THD(sin_float, self.f_sig, self.fs)
         thd_cos, harm_cos, _, _ = self.calculate_THD(cos_float, self.f_sig, self.fs)
         
@@ -412,15 +420,12 @@ class ClassicalFeatureExtractor:
             'thd_cos_percent': thd_cos,
             'thd_sin_db': harm_sin['THD_db'],
             'thd_cos_db': harm_cos['THD_db'],
-
             'snr_sin_db': harm_sin['SNR_db'],
             'snr_cos_db': harm_cos['SNR_db'],
             'sinad_sin_db': harm_sin['SINAD_db'],
             'sinad_cos_db': harm_cos['SINAD_db'],
-            
             'dc_level_sin': harm_sin['DC_level'],
             'dc_level_cos': harm_cos['DC_level'],
-
             'amplitude_h1_sin': harm_sin['fundamental']['amplitude'],
             'amplitude_h1_cos': harm_cos['fundamental']['amplitude'],
             'amplitude_h1_sin_db': harm_sin['fundamental']['amplitude_db'],
@@ -441,12 +446,12 @@ class ClassicalFeatureExtractor:
         features['sin_mean'] = np.mean(sin_float)
         features['sin_std'] = np.std(sin_float)
         features['sin_variance'] = np.var(sin_float)
-        features['sin_kurtosis'] = kurtosis(sin_float)  # Excess kurtosis (normal=0)
-        features['sin_skewness'] = skew(sin_float)      # Asymmetry (symmetric=0)
+        features['sin_kurtosis'] = kurtosis(sin_float)
+        features['sin_skewness'] = skew(sin_float)
         features['sin_rms'] = np.sqrt(np.mean(sin_float**2))
         features['sin_peak_to_peak'] = np.max(sin_float) - np.min(sin_float)
         features['sin_median'] = np.median(sin_float)
-        features['sin_mad'] = np.median(np.abs(sin_float - np.median(sin_float)))  # Median Absolute Deviation
+        features['sin_mad'] = np.median(np.abs(sin_float - np.median(sin_float)))
 
         features['cos_mean'] = np.mean(cos_float)
         features['cos_std'] = np.std(cos_float)
@@ -461,14 +466,8 @@ class ClassicalFeatureExtractor:
         sin_envelope = np.abs(hilbert(sin_float))
         cos_envelope = np.abs(hilbert(cos_float))
  
-        features['sin_crest_factor'] = (
-            np.max(sin_envelope) / features['sin_rms'] 
-            if features['sin_rms'] > 0 else 0
-        )
-        features['cos_crest_factor'] = (
-            np.max(cos_envelope) / features['cos_rms'] 
-            if features['cos_rms'] > 0 else 0
-        )
+        features['sin_crest_factor'] = (np.max(sin_envelope) / features['sin_rms'] if features['sin_rms'] > 0 else 0)
+        features['cos_crest_factor'] = (np.max(cos_envelope) / features['cos_rms'] if features['cos_rms'] > 0 else 0)
 
         features['sin_envelope_mean'] = np.mean(sin_envelope)
         features['cos_envelope_mean'] = np.mean(cos_envelope)
@@ -476,41 +475,23 @@ class ClassicalFeatureExtractor:
         features['cos_envelope_std'] = np.std(cos_envelope)
         features['sin_envelope_max'] = np.max(sin_envelope)
         features['cos_envelope_max'] = np.max(cos_envelope)
+        features['sin_envelope_min'] = np.min(sin_envelope)
+        features['cos_envelope_min'] = np.min(cos_envelope)
+        features['sin_envelope_variance'] = np.var(sin_envelope)
+        features['cos_envelope_variance'] = np.var(cos_envelope)
 
-        features['sin_modulation_index'] = (
-            features['sin_envelope_std'] / features['sin_envelope_mean']
-            if features['sin_envelope_mean'] > 0 else 0
-        )
-        features['cos_modulation_index'] = (
-            features['cos_envelope_std'] / features['cos_envelope_mean']
-            if features['cos_envelope_mean'] > 0 else 0
-        )
+        features['sin_modulation_index'] = (features['sin_envelope_std'] / features['sin_envelope_mean'] if features['sin_envelope_mean'] > 0 else 0)
+        features['cos_modulation_index'] = (features['cos_envelope_std'] / features['cos_envelope_mean'] if features['cos_envelope_mean'] > 0 else 0)
 
-        # Correlation
         features['cross_correlation'] = np.corrcoef(sin_float, cos_float)[0, 1]
-        
-        # Amplitude ratio
-        features['amplitude_ratio'] = (
-            features['sin_rms'] / features['cos_rms'] 
-            if features['cos_rms'] > 0 else 0
-        )
-
+        features['amplitude_ratio'] = (features['sin_rms'] / features['cos_rms'] if features['cos_rms'] > 0 else 0)
         features['dot_product'] = np.mean(sin_float * cos_float)
-
-        features['sin_zero_crossing_rate'] = (
-            np.sum(np.diff(np.signbit(sin_float))) / len(sin_float)
-        )
-        features['cos_zero_crossing_rate'] = (
-            np.sum(np.diff(np.signbit(cos_float))) / len(cos_float)
-        )
+        features['sin_zero_crossing_rate'] = np.sum(np.diff(np.signbit(sin_float))) / len(sin_float)
+        features['cos_zero_crossing_rate'] = np.sum(np.diff(np.signbit(cos_float))) / len(cos_float)
         
         return features
     
     def fit_ellipse_lissajous(self, sin_float: np.ndarray, cos_float: np.ndarray) -> Dict:
-        """
-        Lissajous ellipse fitting using least squares method.
-        Returns ellipse parameters: amplitudes A, B, phase shift, offsets.
-        """
         x = sin_float
         y = cos_float
 
@@ -523,9 +504,7 @@ class ClassicalFeatureExtractor:
         cov_yy = np.mean(y_c**2)
         cov_xy = np.mean(x_c * y_c)
         
-        M = np.array([[cov_xx, cov_xy], 
-                    [cov_xy, cov_yy]])
-
+        M = np.array([[cov_xx, cov_xy], [cov_xy, cov_yy]])
         eigenvalues, eigenvectors = np.linalg.eigh(M)
 
         idx = np.argsort(eigenvalues)[::-1]
@@ -536,7 +515,6 @@ class ClassicalFeatureExtractor:
         b = np.sqrt(2 * max(eigenvalues[1], 1e-10))
 
         theta = np.arctan2(eigenvectors[1, 0], eigenvectors[0, 0])
-
         ellipticity = b / a if a > b else a / b
         phase_shift = np.arcsin(np.clip(ellipticity, -1.0, 1.0))
 
@@ -545,7 +523,7 @@ class ClassicalFeatureExtractor:
         residuals = distances - ideal_radius
         rms_residual = np.sqrt(np.mean(residuals**2))
         
-        ellipse_params = {
+        return {
             'ellipse_center_x': x0,
             'ellipse_center_y': y0,
             'ellipse_semi_major': a,
@@ -558,10 +536,9 @@ class ClassicalFeatureExtractor:
             'ellipse_area': np.pi * a * b,
             'ellipse_perimeter': np.pi * (3*(a+b) - np.sqrt((3*a+b)*(a+3*b))), 
             'ellipse_rms_residual': rms_residual,
-            'ellipse_fitting_quality': 1.0 / (1.0 + rms_residual),  
+            'ellipse_fitting_quality': 1.0 / (1.0 + rms_residual),
+            'ellipse_amplitude_modulation': float(np.std(np.sqrt(x_c**2 + y_c**2)))
         }
-        
-        return ellipse_params
 
     def extract_all_features(self, sin_float: np.ndarray, cos_float: np.ndarray) -> Tuple[Dict, Dict]:
         if len(sin_float) != len(cos_float):
@@ -573,11 +550,7 @@ class ClassicalFeatureExtractor:
         time_features = self.extract_time_domain_features(sin_float, cos_float)
         ellipse_features = self.fit_ellipse_lissajous(sin_float, cos_float)
 
-        all_features = {
-            **spectral_features,
-            **time_features,
-            **ellipse_features
-        }
+        all_features = {**spectral_features, **time_features, **ellipse_features}
 
         if not self.feature_names:
             self.feature_names = list(all_features.keys())
@@ -606,127 +579,126 @@ class ClassicalFeatureExtractor:
     def get_num_features(self) -> int:
         return len(self.feature_names)
 
-    def load_signal_file(filepath: str) -> Dict:
-        ext = os.path.splitext(filepath)[1].lower()
-        
-        if ext == '.npz':
-            data = np.load(filepath, allow_pickle=True)
-            return {
-                'time': data.get('time', None),
-                'sin_float': data['sin_float'],
-                'cos_float': data['cos_float'],
-                'sin_adc': data.get('sin_adc', None),
-                'cos_adc': data.get('cos_adc', None)
-            }
-        elif ext == '.csv':
-            df = pd.read_csv(filepath)
-            return {
-                'time': df['time_s'].values if 'time_s' in df.columns else None,
-                'sin_float': df['sin_float'].values,
-                'cos_float': df['cos_float'].values,
-                'sin_adc': df['sin_adc'].values if 'sin_adc' in df.columns else None,
-                'cos_adc': df['cos_adc'].values if 'cos_adc' in df.columns else None
-            }
-        else:
-            raise ValueError(f"Unsupported format: {ext}")
-
     def load_data_by_source(self) -> Tuple[List, np.ndarray, List]:
-        source = self.source
+        if self.source == 'real':
+            return [], np.array([]), []
         
-        signals = []
-        labels = []
-        filenames = []
+        source = self.source
+        signals, labels, filenames = [], [], []
         
         if source == 'synthetic':
             data_dir = 'data/synthetic/raw'
             labels_file = os.path.join(self.BASE_DIR, 'data', 'synthetic', 'labels', 'labels.csv')
             if not os.path.exists(data_dir):
-                raise FileNotFoundError(f"Synthetic data not found: {data_dir}. Run 'python src/generate_signals.py' first.")
+                raise FileNotFoundError(f"Synthetic data not found: {data_dir}.")
             
             label_map = {}
             if os.path.exists(labels_file):
                 try:
                     labels_df = pd.read_csv(labels_file, sep=';')
                     label_map = dict(zip(labels_df['signal_id'], labels_df['class_label']))
-                except Exception as e:
-                    print(f"Warning: Could not load labels file: {e}")
+                except Exception:
+                    pass
 
             for fname in sorted(os.listdir(data_dir)):
                 if fname.endswith('.npz'):
                     data = np.load(os.path.join(data_dir, fname), allow_pickle=True)
                     signals.append((data['sin_float'], data['cos_float']))
                     sid = fname.replace('.npz', '')
-                    if label_map:
-                        lbl = label_map.get(sid, fname.split('_')[0])
-                    else:
-                        lbl = fname.split('_')[0]
-                    
-                    labels.append(lbl)
+                    labels.append(label_map.get(sid, fname.split('_')[0]))
                     filenames.append(fname)
-
-        elif source == 'real':
-            real_cfg = self.config.get('data', {}).get('real', {})
-            data_dir = real_cfg.get('raw_dir', 'data/real/raw')
-            processed_dir = real_cfg.get('processed_dir', 'data/real/processed')
-            file_pattern = real_cfg.get('file_pattern', None)
-            
-            if not os.path.exists(data_dir):
-                raise FileNotFoundError(f"Real data directory not found: {data_dir}")
-
-            extensions = ('.npz', '.csv')
-            files = sorted([f for f in os.listdir(data_dir) if f.endswith(extensions)])
-            
-            if file_pattern:
-                import fnmatch
-                files = [f for f in files if fnmatch.fnmatch(f, file_pattern)]
-
-            label_map = {}
-            for label_loc in [
-                os.path.join(data_dir, 'labels.csv'),
-                os.path.join(os.path.dirname(data_dir), 'labels', 'labels.csv'),
-                os.path.join(processed_dir, '..', 'labels', 'labels.csv'),
-            ]:
-                if os.path.exists(label_loc):
-                    lbl_df = pd.read_csv(label_loc, sep=';')
-                    if 'signal_id' in lbl_df.columns and 'class_label' in lbl_df.columns:
-                        label_map = dict(zip(lbl_df['signal_id'], lbl_df['class_label']))
-                    elif 'filename' in lbl_df.columns and 'class_label' in lbl_df.columns:
-                        label_map = dict(zip(lbl_df['filename'], lbl_df['class_label']))
-                    break
-
-            for fname in files:
-                try:
-                    sig = self.load_signal_file(os.path.join(data_dir, fname))
-                    signals.append((sig['sin_float'], sig['cos_float']))
-                    filenames.append(fname)
- 
-                    sid = fname.replace('.npz', '').replace('.csv', '')
-                    labels.append(label_map.get(sid, label_map.get(fname, -1)))
-                except Exception as e:
-                    print(f"  Warning: Could not load {fname}: {e}")
         else:
             raise ValueError(f"Unknown data source: {source}")
 
         return signals, np.array(labels), filenames
-    
+
     def build_feature_matrix(self) -> Tuple[np.ndarray, np.ndarray, pd.DataFrame]:
-        signals, y, fnames = self.load_data_by_source()
-        
-        print(f"[ClassicalExtractor] Extracting features from {len(signals)} signals...")
-        X_list = []
-        for i, (s, c) in enumerate(signals):
-            X_list.append(self.extract_feature_vector(s, c))
+        if self.source == 'real':
+            real_cfg = self.config.get('data', {}).get('real', {})
+            processed_dir = real_cfg.get('processed_dir', 'data/real/processed')
+            features_file = real_cfg.get('features_file', 'real_features_auto_labeled.csv')
+            csv_path = os.path.join(processed_dir, features_file)
+            
+            if not os.path.exists(csv_path):
+                raise FileNotFoundError(
+                    f"Real features file not found: {csv_path}. "
+                    "Please run the real data extraction pipeline first."
+                )
+            
+            print(f"[ClassicalExtractor] Loading pre-extracted real features from: {csv_path}")
+            df = pd.read_csv(csv_path, sep=';')
+            
+            # Гармонизация имен признаков
+            df.rename(columns=self.real_to_synthetic_feature_map, inplace=True)
+            
+            # Ожидаемый список признаков 
+            expected_features = [
+                'thd_sin_percent', 'thd_cos_percent', 'thd_sin_db', 'thd_cos_db',
+                'snr_sin_db', 'snr_cos_db', 'sinad_sin_db', 'sinad_cos_db',
+                'dc_level_sin', 'dc_level_cos',
+                'amplitude_h1_sin', 'amplitude_h1_cos', 'amplitude_h1_sin_db', 'amplitude_h1_cos_db',
+                'amplitude_h2_sin', 'amplitude_h2_cos', 'amplitude_h2_sin_db', 'amplitude_h2_cos_db',
+                'amplitude_h3_sin', 'amplitude_h3_cos', 'amplitude_h3_sin_db', 'amplitude_h3_cos_db',
+                'amplitude_h4_sin', 'amplitude_h4_cos', 'amplitude_h4_sin_db', 'amplitude_h4_cos_db',
+                'amplitude_h5_sin', 'amplitude_h5_cos', 'amplitude_h5_sin_db', 'amplitude_h5_cos_db',
+                'sin_mean', 'cos_mean', 'sin_std', 'cos_std', 'sin_variance', 'cos_variance',
+                'sin_kurtosis', 'cos_kurtosis', 'sin_skewness', 'cos_skewness',
+                'sin_rms', 'cos_rms', 'sin_peak_to_peak', 'cos_peak_to_peak',
+                'sin_median', 'cos_median', 'sin_mad', 'cos_mad',
+                'sin_crest_factor', 'cos_crest_factor',
+                'sin_envelope_mean', 'cos_envelope_mean', 'sin_envelope_std', 'cos_envelope_std',
+                'sin_envelope_max', 'cos_envelope_max', 'sin_envelope_min', 'cos_envelope_min',
+                'sin_envelope_variance', 'cos_envelope_variance',
+                'sin_modulation_index', 'cos_modulation_index',
+                'cross_correlation', 'amplitude_ratio', 'dot_product',
+                'sin_zero_crossing_rate', 'cos_zero_crossing_rate',
+                'ellipse_center_x', 'ellipse_center_y', 'ellipse_semi_major', 'ellipse_semi_minor',
+                'ellipse_rotation_angle_rad', 'ellipse_rotation_deg',
+                'ellipse_phase_shift_rad', 'ellipse_phase_shift_deg',
+                'ellipse_ellipticity', 'ellipse_area', 'ellipse_perimeter',
+                'ellipse_rms_residual', 'ellipse_fitting_quality', 'ellipse_amplitude_modulation'
+            ]
+            
+            # Добавляем отсутствующие колонки со значением 0, чтобы не ломать ML-модели
+            for col in expected_features:
+                if col not in df.columns:
+                    df[col] = 0.0
+            
+            # Формируем финальный набор признаков строго в ожидаемом порядке
+            feature_cols = [col for col in expected_features if col in df.columns]
+            self.feature_names = feature_cols
+            X = df[feature_cols].values
 
-        X = np.array(X_list)
-        df = pd.DataFrame(X, columns=self.get_feature_names())
-        df.insert(0, 'filename', fnames)
-        df.insert(1, 'class_label', y)
+            y = df['class_label'].values
 
-        if self.normalize:
-            scaler = StandardScaler() if self.norm_method == 'standard' else MinMaxScaler()
-            X = scaler.fit_transform(X)
-        
-        return X, y, df
+            meta_cols = ['archive', 'class_label', 'episode', 'part']
+            existing_meta = [c for c in meta_cols if c in df.columns]
+            other_cols = [c for c in df.columns if c not in meta_cols]
+            df = df[existing_meta + other_cols]
+  
+            if self.normalize:
+                scaler = StandardScaler() if self.norm_method == 'standard' else MinMaxScaler()
+                df[feature_cols] = scaler.fit_transform(X)
+                X = df[feature_cols].values
+            
+            return X, y, df
+
+        else:
+            signals, y, fnames = self.load_data_by_source()
+            
+            print(f"[ClassicalExtractor] Extracting features from {len(signals)} signals...")
+            X_list = [self.extract_feature_vector(s, c) for s, c in signals]
+
+            X = np.array(X_list)
+            df = pd.DataFrame(X, columns=self.get_feature_names())
+            df.insert(0, 'filename', fnames)
+            df.insert(1, 'class_label', y)
+
+            if self.normalize:
+                scaler = StandardScaler() if self.norm_method == 'standard' else MinMaxScaler()
+                X = scaler.fit_transform(X)
+            
+            return X, y, df
     
     def process_and_save(self, output_dir: str = None) -> pd.DataFrame:
         X, y, df = self.build_feature_matrix()
@@ -739,40 +711,33 @@ class ClassicalFeatureExtractor:
         
         os.makedirs(output_dir, exist_ok=True)
 
-        output_path = os.path.join(output_dir, 'classical_features.csv')
-        df.to_csv(output_path, index=False, float_format='%.6f', sep=';')
-        print(f"\nFeatures saved to: {output_path}")
+        df_raw = df.copy()
+    
+        if self.normalize:
+            # Получаем список признаков (все числовые колонки кроме class_label и filename)
+            feature_cols = [c for c in df.columns if c not in ['class_label', 'filename', 'archive', 'episode', 'part']]
+ 
+            scaler = StandardScaler() if self.norm_method == 'standard' else MinMaxScaler()
+            X_scaled = scaler.fit_transform(df[feature_cols])
+  
+            X_raw = scaler.inverse_transform(X_scaled)
+ 
+            df_raw[feature_cols] = X_raw
+
+        raw_output_path = os.path.join(output_dir, 'classical_features_raw.csv')
+        df_raw.to_csv(raw_output_path, index=False, float_format='%.6f', sep=';')
+        
+        scaled_output_path = os.path.join(output_dir, 'classical_features.csv')
+        df.to_csv(scaled_output_path, index=False, float_format='%.6f', sep=';')
         
         return df
 
-    def get_feature_statistics(self) -> pd.DataFrame:
-        if not self._feature_stats:
-            raise ValueError("No statistics available.")
-        stats_df = pd.DataFrame(self._feature_stats)
-        stats_df.index.name = 'feature'
-        return stats_df
-
-    def get_feature_importance_summary(self) -> pd.DataFrame:
-        if not self._feature_stats:
-            raise ValueError("No statistics available.")
-        importance = pd.DataFrame({
-            'feature': list(self._feature_stats['std'].keys()),
-            'variance': list(self._feature_stats['std'].values())
-        })
-        importance['variance'] = importance['variance'] ** 2
-        importance = importance.sort_values('variance', ascending=False)
-        importance['rank'] = range(1, len(importance) + 1)
-        return importance
-    
     def run_pipeline(self, show_lut: bool = None, show_analysis: bool = None, 
                      show_plots: bool = None, save_plots: bool = True, 
                      n_plots: int = None, plot_n: int = 100) -> pd.DataFrame:
-        if show_lut is None:
-            show_lut = self.show_lut
-        if show_analysis is None:
-            show_analysis = self.show_analysis
-        if show_plots is None:
-            show_plots = self.show_plots
+        if show_lut is None: show_lut = self.show_lut
+        if show_analysis is None: show_analysis = self.show_analysis
+        if show_plots is None: show_plots = self.show_plots
 
         if show_lut:
             self.print_lut_table()
@@ -784,12 +749,8 @@ class ClassicalFeatureExtractor:
             for i in range(n_show):
                 self.print_analysis(fnames[i], signals[i][0], signals[i][1])
                 
-        if save_plots or show_plots:
-            if n_plots is None:
-                n_plots = len(signals)
-            else:
-                n_plots = min(n_plots, len(signals))
-
+        if (save_plots or show_plots) and len(signals) > 0:
+            n_plots = len(signals) if n_plots is None else min(n_plots, len(signals))
             plot_indices = list(range(0, n_plots, plot_n))
             print(f"[ClassicalExtractor] Generating plots ({len(plot_indices)} signals)...")
 
@@ -798,17 +759,14 @@ class ClassicalFeatureExtractor:
             source_dir = 'synthetic' if self.source == 'synthetic' else 'real'
 
             for i in plot_indices:
-                if i >= len(signals):
-                    break
+                if i >= len(signals): break
                 class_dir = f"class_{y[i]}"
                 save_dir = os.path.join(plots_base, source_dir, class_dir)
                 features, spectrum_data = self.extract_all_features(signals[i][0], signals[i][1])
                 base_name = os.path.splitext(fnames[i])[0]
-                filename = f"{base_name}.png"
-                title = f"{fnames[i]} (Class: {y[i]})" 
-    
+                
                 self.plot_signals(
-                    title=title,
+                    title=f"{fnames[i]} (Class: {y[i]})",
                     sin_sig=signals[i][0],
                     cos_sig=signals[i][1],
                     features=features,
@@ -816,22 +774,20 @@ class ClassicalFeatureExtractor:
                     show=show_plots,
                     save=save_plots,
                     save_dir=save_dir,
-                    filename=filename
+                    filename=f"{base_name}.png"
                 )
 
         X, y, df = self.build_feature_matrix()
 
-        if self.source == 'synthetic':
-            output_dir = os.path.join(self.BASE_DIR, 'data', 'synthetic', 'processed')
-        else:
-            output_dir = os.path.join(self.BASE_DIR, 'data', 'real', 'processed')
-        
+        output_dir = os.path.join(self.BASE_DIR, 'data', 'synthetic', 'processed') if self.source == 'synthetic' else os.path.join(self.BASE_DIR, 'data', 'real', 'processed')
         os.makedirs(output_dir, exist_ok=True)
+        
         output_path = os.path.join(output_dir, 'classical_features.csv')
         df.to_csv(output_path, index=False, float_format='%.6f', sep=';')
         print(f"\nFeatures saved to: {os.path.relpath(output_path, self.BASE_DIR)}")
         
         return df
+
 
 def normalize_features(df: pd.DataFrame, feature_cols: List[str] = None, method: str = 'standard') -> pd.DataFrame:
     df_norm = df.copy()
@@ -852,13 +808,13 @@ def filter_features_by_variance(df: pd.DataFrame, threshold: float = 0.01) -> pd
     if low_var_features:
         print(f"Removing {len(low_var_features)} low-variance features")
         df_filtered = df.drop(columns=low_var_features)
-    
+        return df_filtered
     return df_filtered
 
 if __name__ == "__main__":
     extractor = ClassicalFeatureExtractor()
     df = extractor.run_pipeline(
-        show_lut=True,       
+        show_lut=False,       
         show_analysis=False,  
         show_plots=False,  
         save_plots=True,   

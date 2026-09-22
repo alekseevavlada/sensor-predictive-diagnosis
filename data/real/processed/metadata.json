@@ -1,12 +1,9 @@
 {
-  "total_episodes": 270,
-  "total_features": 69,
+  "total_episodes": 360,
+  "total_features": 78,
   "archives_processed": 1,
-  "rotation_directions": {
-    "-1": 270
-  },
-  "mean_thd_sin": 171.8880948899655,
-  "mean_ellipticity": 0.4461531267191358,
+  "mean_thd_sin": 99.23590177347542,
+  "mean_ellipticity": 0.7473094227297536,
   "config": {
     "fs": 200000,
     "f_sig": 2000,
