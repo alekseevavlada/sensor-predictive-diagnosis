@@ -1,6 +1,6 @@
 {
-  "directory": "schema_3_20261130T113936118869Z",
-  "feature_schema_version": 3,
+  "directory": "schema_4_20261130T123111599979Z",
+  "feature_schema_version": 4,
   "auto_label_thresholds": {
     "amplitude_loss_sum_adc": 100,
     "amplitude_loss_component_adc": 50,

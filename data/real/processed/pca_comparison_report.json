@@ -1,0 +1,175 @@
+{
+  "selected": {
+    "cv_auc": 0.8923691831538546,
+    "view": "morph",
+    "n_features": 3,
+    "features": [
+      "morph_quality_1_quality",
+      "morph_quality_2_quality",
+      "morph_height_1_quality"
+    ]
+  },
+  "class_counts": {
+    "0": 1006,
+    "1": 224
+  },
+  "baseline": {
+    "explained_variance_ratio": [
+      0.18545140588380235,
+      0.05657609911405236
+    ],
+    "silhouette": 0.16475371752651008,
+    "pc1_ranges": {
+      "0": [
+        -9.360892084981433,
+        0.728021628239802
+      ],
+      "1": [
+        -6.9830361375311405,
+        0.3228613749563531
+      ]
+    }
+  },
+  "selected_pca": {
+    "explained_variance_ratio": [
+      0.932097445515236,
+      0.055481793140332705
+    ],
+    "silhouette": 0.5118742407481758,
+    "pc1_ranges": {
+      "0": [
+        -1.246362637843198,
+        1.0616653334135044
+      ],
+      "1": [
+        -0.7950767219009957,
+        2.108684933773505
+      ]
+    }
+  },
+  "physical_diagnostic_pca": {
+    "explained_variance_ratio": [
+      0.928466090327361,
+      0.051271610838935916
+    ],
+    "silhouette": 0.7757617483336487,
+    "pc1_ranges": {
+      "0": [
+        -0.38933790457517536,
+        0.5996044134467552
+      ],
+      "1": [
+        0.6131748694331203,
+        1.4296401439688118
+      ]
+    },
+    "note": "Uses the physical scores generating the automatic labels; not independent ML validation."
+  },
+  "training_trials": [
+    {
+      "cv_auc": 0.8923691831538546,
+      "view": "morph",
+      "n_features": 3
+    },
+    {
+      "cv_auc": 0.8704132451069745,
+      "view": "morph",
+      "n_features": 5
+    },
+    {
+      "cv_auc": 0.8395666720819417,
+      "view": "morph",
+      "n_features": 8
+    },
+    {
+      "cv_auc": 0.8342181355579135,
+      "view": "morph",
+      "n_features": 12
+    },
+    {
+      "cv_auc": 0.8258185775822746,
+      "view": "morph",
+      "n_features": 20
+    },
+    {
+      "cv_auc": 0.8252403695037233,
+      "view": "morph",
+      "n_features": 30
+    },
+    {
+      "cv_auc": 0.822037649412875,
+      "view": "morph",
+      "n_features": 50
+    },
+    {
+      "cv_auc": 0.878758250170631,
+      "view": "quality",
+      "n_features": 3
+    },
+    {
+      "cv_auc": 0.8469698920810764,
+      "view": "quality",
+      "n_features": 5
+    },
+    {
+      "cv_auc": 0.8392978246651024,
+      "view": "quality",
+      "n_features": 8
+    },
+    {
+      "cv_auc": 0.8229335522332526,
+      "view": "quality",
+      "n_features": 12
+    },
+    {
+      "cv_auc": 0.8094471018798579,
+      "view": "quality",
+      "n_features": 20
+    },
+    {
+      "cv_auc": 0.800950185650375,
+      "view": "quality",
+      "n_features": 30
+    },
+    {
+      "cv_auc": 0.7816181402864787,
+      "view": "quality",
+      "n_features": 50
+    },
+    {
+      "cv_auc": 0.8923691831538546,
+      "view": "combined",
+      "n_features": 3
+    },
+    {
+      "cv_auc": 0.8704132451069745,
+      "view": "combined",
+      "n_features": 5
+    },
+    {
+      "cv_auc": 0.8368767386405512,
+      "view": "combined",
+      "n_features": 8
+    },
+    {
+      "cv_auc": 0.8277486438616821,
+      "view": "combined",
+      "n_features": 12
+    },
+    {
+      "cv_auc": 0.8195584972643208,
+      "view": "combined",
+      "n_features": 20
+    },
+    {
+      "cv_auc": 0.8162115918636725,
+      "view": "combined",
+      "n_features": 30
+    },
+    {
+      "cv_auc": 0.8246892313303433,
+      "view": "combined",
+      "n_features": 50
+    }
+  ]
+}

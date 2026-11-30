@@ -20,7 +20,7 @@
     "noise_snr_db": 15.0,
     "phase_deviation_deg": 5.0
   },
-  "feature_schema_version": 3,
+  "feature_schema_version": 4,
   "test_archives": [
     "truedata_180826.zip",
     "truedata_200826.zip",
@@ -28,41 +28,41 @@
     "truedata_270826.zip"
   ],
   "archive_cv_folds": 5,
-  "model": "XGBoost (depth 3) + Histogram Boosting (15 leaves)",
-  "feature_set": "event_dual_rank",
-  "oof_f1": 0.7846385542168676,
-  "probability_threshold": 0.29738958977626084,
-  "holdout_f1": 0.7870182555780934,
-  "holdout_f1_at_0_5": 0.7775280898876404,
-  "holdout_precision": 0.7211895910780669,
-  "holdout_recall": 0.8660714285714286,
-  "holdout_average_precision": 0.8746798232608232,
+  "model": "Soft morphology conjunction",
+  "feature_set": "morphology_candidates",
+  "oof_f1": 0.939873417721519,
+  "probability_threshold": 0.5410504910161915,
+  "holdout_f1": 0.9227272727272727,
+  "holdout_f1_at_0_5": 0.9151785714285714,
+  "holdout_precision": 0.9398148148148148,
+  "holdout_recall": 0.90625,
+  "holdout_average_precision": 0.9759033989689666,
   "holdout_confusion_matrix": [
     [
-      931,
-      75
+      993,
+      13
     ],
     [
-      30,
-      194
+      21,
+      203
     ]
   ],
   "sensitive_mode": {
     "requested_oof_recall": 0.95,
-    "threshold": 0.04737688275638578,
-    "oof_f1": 0.6459758022093635,
+    "threshold": 0.26408211319578945,
+    "oof_f1": 0.8970051132213295,
     "oof_recall": 0.951937984496124,
-    "holdout_f1": 0.6884735202492211,
-    "holdout_precision": 0.5287081339712919,
-    "holdout_recall": 0.9866071428571429,
+    "holdout_f1": 0.8930817610062893,
+    "holdout_precision": 0.841897233201581,
+    "holdout_recall": 0.9508928571428571,
     "holdout_confusion_matrix": [
       [
-        809,
-        197
+        966,
+        40
       ],
       [
-        3,
-        221
+        11,
+        213
       ]
     ]
   },
@@ -71,9 +71,9 @@
     "Contamination": 224
   },
   "baseline_holdout_f1_at_0_5": {
-    "Random Forest": 0.3306581059390048,
-    "SVC": 0.30904522613065327,
-    "XGBoost": 0.15547703180212014
+    "Random Forest": 0.33279483037156704,
+    "SVC": 0.3076923076923077,
+    "XGBoost": 0.17142857142857143
   },
   "training_trials": [
     {
@@ -124,6 +124,34 @@
       "threshold": 0.36816030740737915,
       "oof_f1": 0.7072072072072072,
       "oof_ap": 0.7684605568556947
+    },
+    {
+      "model": "Histogram Boosting (15 leaves, morphology)",
+      "feature_set": "morphology_candidates",
+      "threshold": 0.5077845909862794,
+      "oof_f1": 0.9012244897959184,
+      "oof_ap": 0.9495919396115966
+    },
+    {
+      "model": "XGBoost (depth 5, morphology)",
+      "feature_set": "morphology_candidates",
+      "threshold": 0.6125653982162476,
+      "oof_f1": 0.8933002481389578,
+      "oof_ap": 0.9488808742924127
+    },
+    {
+      "model": "Soft morphology conjunction",
+      "feature_set": "morphology_candidates",
+      "threshold": 0.5410504910161915,
+      "oof_f1": 0.939873417721519,
+      "oof_ap": 0.9773635883459001
+    },
+    {
+      "model": "Soft morphology (data initialization)",
+      "feature_set": "morphology_candidates",
+      "threshold": 0.5404039349627953,
+      "oof_f1": 0.9391304347826087,
+      "oof_ap": 0.977387876018222
     },
     {
       "model": "Histogram Boosting (15 leaves) + XGBoost (depth 3)",
@@ -221,6 +249,82 @@
       ]
     },
     {
+      "model": "Histogram Boosting (15 leaves) + Histogram Boosting (15 leaves, morphology)",
+      "feature_set": "event_global_shape+morphology_candidates",
+      "threshold": 0.4209893900656231,
+      "oof_f1": 0.8818770226537217,
+      "oof_ap": 0.9466456148445361,
+      "members": [
+        {
+          "model": "Histogram Boosting (15 leaves)",
+          "feature_set": "event_global_shape",
+          "weight": 0.5
+        },
+        {
+          "model": "Histogram Boosting (15 leaves, morphology)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Histogram Boosting (15 leaves) + XGBoost (depth 5, morphology)",
+      "feature_set": "event_global_shape+morphology_candidates",
+      "threshold": 0.36709880628162267,
+      "oof_f1": 0.8703124999999999,
+      "oof_ap": 0.942242746379991,
+      "members": [
+        {
+          "model": "Histogram Boosting (15 leaves)",
+          "feature_set": "event_global_shape",
+          "weight": 0.5
+        },
+        {
+          "model": "XGBoost (depth 5, morphology)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Histogram Boosting (15 leaves) + Soft morphology conjunction",
+      "feature_set": "event_global_shape+morphology_candidates",
+      "threshold": 0.3492278281046076,
+      "oof_f1": 0.9034220532319391,
+      "oof_ap": 0.9611980237212884,
+      "members": [
+        {
+          "model": "Histogram Boosting (15 leaves)",
+          "feature_set": "event_global_shape",
+          "weight": 0.5
+        },
+        {
+          "model": "Soft morphology conjunction",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Histogram Boosting (15 leaves) + Soft morphology (data initialization)",
+      "feature_set": "event_global_shape+morphology_candidates",
+      "threshold": 0.3397675811927382,
+      "oof_f1": 0.9024943310657596,
+      "oof_ap": 0.9610766476595923,
+      "members": [
+        {
+          "model": "Histogram Boosting (15 leaves)",
+          "feature_set": "event_global_shape",
+          "weight": 0.5
+        },
+        {
+          "model": "Soft morphology (data initialization)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
       "model": "XGBoost (depth 3) + Histogram Boosting (15 leaves)",
       "feature_set": "event_dual_rank",
       "threshold": 0.29738958977626084,
@@ -273,6 +377,82 @@
         {
           "model": "XGBoost (depth 5)",
           "feature_set": "event_dual_rank",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "XGBoost (depth 3) + Histogram Boosting (15 leaves, morphology)",
+      "feature_set": "event_dual_rank+morphology_candidates",
+      "threshold": 0.47100342846966825,
+      "oof_f1": 0.8943894389438943,
+      "oof_ap": 0.9474606530111829,
+      "members": [
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "Histogram Boosting (15 leaves, morphology)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "XGBoost (depth 3) + XGBoost (depth 5, morphology)",
+      "feature_set": "event_dual_rank+morphology_candidates",
+      "threshold": 0.38277244567871094,
+      "oof_f1": 0.879746835443038,
+      "oof_ap": 0.9446313139049533,
+      "members": [
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "XGBoost (depth 5, morphology)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "XGBoost (depth 3) + Soft morphology conjunction",
+      "feature_set": "event_dual_rank+morphology_candidates",
+      "threshold": 0.383548229557418,
+      "oof_f1": 0.9171779141104294,
+      "oof_ap": 0.9675199008525174,
+      "members": [
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "Soft morphology conjunction",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "XGBoost (depth 3) + Soft morphology (data initialization)",
+      "feature_set": "event_dual_rank+morphology_candidates",
+      "threshold": 0.38386374002909074,
+      "oof_f1": 0.9155145929339478,
+      "oof_ap": 0.9674920458752918,
+      "members": [
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "Soft morphology (data initialization)",
+          "feature_set": "morphology_candidates",
           "weight": 0.5
         }
       ]
@@ -354,6 +534,82 @@
       ]
     },
     {
+      "model": "Histogram Boosting (15 leaves) + Histogram Boosting (15 leaves, morphology)",
+      "feature_set": "event_dual_rank+morphology_candidates",
+      "threshold": 0.4421401874814245,
+      "oof_f1": 0.8870836718115352,
+      "oof_ap": 0.9493328029022109,
+      "members": [
+        {
+          "model": "Histogram Boosting (15 leaves)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "Histogram Boosting (15 leaves, morphology)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Histogram Boosting (15 leaves) + XGBoost (depth 5, morphology)",
+      "feature_set": "event_dual_rank+morphology_candidates",
+      "threshold": 0.38234911541025124,
+      "oof_f1": 0.8749016522423287,
+      "oof_ap": 0.9454375678403364,
+      "members": [
+        {
+          "model": "Histogram Boosting (15 leaves)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "XGBoost (depth 5, morphology)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Histogram Boosting (15 leaves) + Soft morphology conjunction",
+      "feature_set": "event_dual_rank+morphology_candidates",
+      "threshold": 0.36622240265864064,
+      "oof_f1": 0.9050535987748852,
+      "oof_ap": 0.9642652896150417,
+      "members": [
+        {
+          "model": "Histogram Boosting (15 leaves)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "Soft morphology conjunction",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Histogram Boosting (15 leaves) + Soft morphology (data initialization)",
+      "feature_set": "event_dual_rank+morphology_candidates",
+      "threshold": 0.3773679471966384,
+      "oof_f1": 0.9036237471087125,
+      "oof_ap": 0.964186787848541,
+      "members": [
+        {
+          "model": "Histogram Boosting (15 leaves)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "Soft morphology (data initialization)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
       "model": "Histogram Boosting (31 leaves) + XGBoost (depth 3)",
       "feature_set": "event_dual_rank+event_global_shape",
       "threshold": 0.25237899135628805,
@@ -411,6 +667,82 @@
       ]
     },
     {
+      "model": "Histogram Boosting (31 leaves) + Histogram Boosting (15 leaves, morphology)",
+      "feature_set": "event_dual_rank+morphology_candidates",
+      "threshold": 0.38492768356840146,
+      "oof_f1": 0.8841269841269841,
+      "oof_ap": 0.9473888894625916,
+      "members": [
+        {
+          "model": "Histogram Boosting (31 leaves)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "Histogram Boosting (15 leaves, morphology)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Histogram Boosting (31 leaves) + XGBoost (depth 5, morphology)",
+      "feature_set": "event_dual_rank+morphology_candidates",
+      "threshold": 0.4132359938631537,
+      "oof_f1": 0.8715890850722312,
+      "oof_ap": 0.9428137580463143,
+      "members": [
+        {
+          "model": "Histogram Boosting (31 leaves)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "XGBoost (depth 5, morphology)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Histogram Boosting (31 leaves) + Soft morphology conjunction",
+      "feature_set": "event_dual_rank+morphology_candidates",
+      "threshold": 0.3460729984073935,
+      "oof_f1": 0.903177004538578,
+      "oof_ap": 0.9617413799313367,
+      "members": [
+        {
+          "model": "Histogram Boosting (31 leaves)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "Soft morphology conjunction",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Histogram Boosting (31 leaves) + Soft morphology (data initialization)",
+      "feature_set": "event_dual_rank+morphology_candidates",
+      "threshold": 0.33983495440061046,
+      "oof_f1": 0.9018126888217524,
+      "oof_ap": 0.9616161662343207,
+      "members": [
+        {
+          "model": "Histogram Boosting (31 leaves)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "Soft morphology (data initialization)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
       "model": "XGBoost (depth 3) + XGBoost (depth 5)",
       "feature_set": "event_global_shape+event_dual_rank",
       "threshold": 0.4190158098936081,
@@ -425,6 +757,82 @@
         {
           "model": "XGBoost (depth 5)",
           "feature_set": "event_dual_rank",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "XGBoost (depth 3) + Histogram Boosting (15 leaves, morphology)",
+      "feature_set": "event_global_shape+morphology_candidates",
+      "threshold": 0.4817077321969785,
+      "oof_f1": 0.8922056384742952,
+      "oof_ap": 0.9476127878383981,
+      "members": [
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_global_shape",
+          "weight": 0.5
+        },
+        {
+          "model": "Histogram Boosting (15 leaves, morphology)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "XGBoost (depth 3) + XGBoost (depth 5, morphology)",
+      "feature_set": "event_global_shape+morphology_candidates",
+      "threshold": 0.4727684520184994,
+      "oof_f1": 0.8784119106699751,
+      "oof_ap": 0.9447025107007168,
+      "members": [
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_global_shape",
+          "weight": 0.5
+        },
+        {
+          "model": "XGBoost (depth 5, morphology)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "XGBoost (depth 3) + Soft morphology conjunction",
+      "feature_set": "event_global_shape+morphology_candidates",
+      "threshold": 0.39617171181248345,
+      "oof_f1": 0.9142857142857143,
+      "oof_ap": 0.9663117561839982,
+      "members": [
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_global_shape",
+          "weight": 0.5
+        },
+        {
+          "model": "Soft morphology conjunction",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "XGBoost (depth 3) + Soft morphology (data initialization)",
+      "feature_set": "event_global_shape+morphology_candidates",
+      "threshold": 0.39636095762388035,
+      "oof_f1": 0.913312693498452,
+      "oof_ap": 0.9661797131447785,
+      "members": [
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_global_shape",
+          "weight": 0.5
+        },
+        {
+          "model": "Soft morphology (data initialization)",
+          "feature_set": "morphology_candidates",
           "weight": 0.5
         }
       ]
@@ -447,16 +855,278 @@
           "weight": 0.5
         }
       ]
+    },
+    {
+      "model": "XGBoost (depth 5) + Histogram Boosting (15 leaves, morphology)",
+      "feature_set": "event_dual_rank+morphology_candidates",
+      "threshold": 0.3904319346808546,
+      "oof_f1": 0.8899521531100479,
+      "oof_ap": 0.9472546413853452,
+      "members": [
+        {
+          "model": "XGBoost (depth 5)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "Histogram Boosting (15 leaves, morphology)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "XGBoost (depth 5) + XGBoost (depth 5, morphology)",
+      "feature_set": "event_dual_rank+morphology_candidates",
+      "threshold": 0.4122255649417639,
+      "oof_f1": 0.8794212218649518,
+      "oof_ap": 0.9439586762996892,
+      "members": [
+        {
+          "model": "XGBoost (depth 5)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "XGBoost (depth 5, morphology)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "XGBoost (depth 5) + Soft morphology conjunction",
+      "feature_set": "event_dual_rank+morphology_candidates",
+      "threshold": 0.38025835809809705,
+      "oof_f1": 0.9083910700538875,
+      "oof_ap": 0.9648696544810984,
+      "members": [
+        {
+          "model": "XGBoost (depth 5)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "Soft morphology conjunction",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "XGBoost (depth 5) + Soft morphology (data initialization)",
+      "feature_set": "event_dual_rank+morphology_candidates",
+      "threshold": 0.35870039645184143,
+      "oof_f1": 0.9077040427154843,
+      "oof_ap": 0.9647924921729695,
+      "members": [
+        {
+          "model": "XGBoost (depth 5)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "Soft morphology (data initialization)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "XGBoost (depth 3) + Histogram Boosting (15 leaves, morphology)",
+      "feature_set": "event_global+morphology_candidates",
+      "threshold": 0.41558636546247124,
+      "oof_f1": 0.8883495145631067,
+      "oof_ap": 0.9387339735660696,
+      "members": [
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_global",
+          "weight": 0.5
+        },
+        {
+          "model": "Histogram Boosting (15 leaves, morphology)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "XGBoost (depth 3) + XGBoost (depth 5, morphology)",
+      "feature_set": "event_global+morphology_candidates",
+      "threshold": 0.4454125910997391,
+      "oof_f1": 0.8735632183908045,
+      "oof_ap": 0.935135372306847,
+      "members": [
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_global",
+          "weight": 0.5
+        },
+        {
+          "model": "XGBoost (depth 5, morphology)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "XGBoost (depth 3) + Soft morphology conjunction",
+      "feature_set": "event_global+morphology_candidates",
+      "threshold": 0.43217297791914366,
+      "oof_f1": 0.9030732860520094,
+      "oof_ap": 0.9607453269411311,
+      "members": [
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_global",
+          "weight": 0.5
+        },
+        {
+          "model": "Soft morphology conjunction",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "XGBoost (depth 3) + Soft morphology (data initialization)",
+      "feature_set": "event_global+morphology_candidates",
+      "threshold": 0.43760678380523427,
+      "oof_f1": 0.9018987341772152,
+      "oof_ap": 0.9606281513116403,
+      "members": [
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_global",
+          "weight": 0.5
+        },
+        {
+          "model": "Soft morphology (data initialization)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Histogram Boosting (15 leaves, morphology) + XGBoost (depth 5, morphology)",
+      "feature_set": "morphology_candidates",
+      "threshold": 0.5971058798182778,
+      "oof_f1": 0.8973509933774834,
+      "oof_ap": 0.9514911168792356,
+      "members": [
+        {
+          "model": "Histogram Boosting (15 leaves, morphology)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        },
+        {
+          "model": "XGBoost (depth 5, morphology)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Histogram Boosting (15 leaves, morphology) + Soft morphology conjunction",
+      "feature_set": "morphology_candidates",
+      "threshold": 0.3642482639269959,
+      "oof_f1": 0.9298660362490149,
+      "oof_ap": 0.9757906936546995,
+      "members": [
+        {
+          "model": "Histogram Boosting (15 leaves, morphology)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        },
+        {
+          "model": "Soft morphology conjunction",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Histogram Boosting (15 leaves, morphology) + Soft morphology (data initialization)",
+      "feature_set": "morphology_candidates",
+      "threshold": 0.339530727985187,
+      "oof_f1": 0.9289617486338797,
+      "oof_ap": 0.9757813991313926,
+      "members": [
+        {
+          "model": "Histogram Boosting (15 leaves, morphology)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        },
+        {
+          "model": "Soft morphology (data initialization)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "XGBoost (depth 5, morphology) + Soft morphology conjunction",
+      "feature_set": "morphology_candidates",
+      "threshold": 0.3793117587526247,
+      "oof_f1": 0.9262166405023549,
+      "oof_ap": 0.9749634266433815,
+      "members": [
+        {
+          "model": "XGBoost (depth 5, morphology)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        },
+        {
+          "model": "Soft morphology conjunction",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "XGBoost (depth 5, morphology) + Soft morphology (data initialization)",
+      "feature_set": "morphology_candidates",
+      "threshold": 0.4608712238967325,
+      "oof_f1": 0.9260450160771704,
+      "oof_ap": 0.9749266509951747,
+      "members": [
+        {
+          "model": "XGBoost (depth 5, morphology)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        },
+        {
+          "model": "Soft morphology (data initialization)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Soft morphology conjunction + Soft morphology (data initialization)",
+      "feature_set": "morphology_candidates",
+      "threshold": 0.5407272129894933,
+      "oof_f1": 0.9391304347826087,
+      "oof_ap": 0.9773963440938648,
+      "members": [
+        {
+          "model": "Soft morphology conjunction",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        },
+        {
+          "model": "Soft morphology (data initialization)",
+          "feature_set": "morphology_candidates",
+          "weight": 0.5
+        }
+      ]
     }
   ],
   "members": [
     {
-      "model": "XGBoost (depth 3)",
-      "feature_set": "event_dual_rank"
-    },
-    {
-      "model": "Histogram Boosting (15 leaves)",
-      "feature_set": "event_dual_rank"
+      "model": "Soft morphology conjunction",
+      "feature_set": "morphology_candidates"
     }
   ]
 }

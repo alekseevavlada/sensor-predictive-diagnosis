@@ -1,7 +1,7 @@
 {
   "total_episodes": 4880,
-  "total_features": 710,
-  "feature_schema_version": 3,
+  "total_features": 878,
+  "feature_schema_version": 4,
   "labeled_rows": 4873,
   "archives_processed": 16,
   "mean_thd_sin": 5.0423942520051135,
@@ -9,7 +9,7 @@
   "config": {
     "fs": 200000,
     "f_sig": 2000,
-    "raw_dir": "c:\\Users\\valekseeva\\Documents\\GitHub\\sensor-predictive-diagnosis\\data/real/raw",
-    "processed_dir": "c:\\Users\\valekseeva\\Documents\\GitHub\\sensor-predictive-diagnosis\\data/real/processed"
+    "raw_dir": "C:\\Users\\valekseeva\\Documents\\GitHub\\sensor-predictive-diagnosis\\data/real/raw",
+    "processed_dir": "C:\\Users\\valekseeva\\Documents\\GitHub\\sensor-predictive-diagnosis\\data/real/processed"
   }
 }

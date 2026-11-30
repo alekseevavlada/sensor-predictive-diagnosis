@@ -3,7 +3,7 @@ from itertools import combinations
 
 import numpy as np
 import pandas as pd
-from sklearn.base import clone
+from sklearn.base import BaseEstimator, clone
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import average_precision_score, precision_recall_curve
@@ -11,8 +11,11 @@ from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import StandardScaler
 
+from src.feature_extraction.contamination_candidates import MORPHOLOGY_COLUMNS
+from src.feature_extraction.soft_contamination import SoftConjunctionClassifier
+
 CHANNELS = (1, 3, 4, 5, 7, 9)
-MODEL_SELECTION_API_VERSION = 2
+MODEL_SELECTION_API_VERSION = 3
 
 
 def best_f1_threshold(labels: np.ndarray, probabilities: np.ndarray, *, min_recall: float = 0.) -> tuple[float, float]:
@@ -113,10 +116,17 @@ def _feature_views(features: pd.DataFrame) -> dict[str, pd.DataFrame]:
         height_pool[f'event_height_{k+1}_channel'] = [CHANNELS[i] for i in indices]
     views['event_dual_rank'] = pd.concat([views['event_global_shape'],
                                         pd.DataFrame(height_pool, index=features.index)], axis=1)
+    if set(MORPHOLOGY_COLUMNS).issubset(features):
+        morph = features.loc[:, list(MORPHOLOGY_COLUMNS)]
+        views['morphology_candidates'] = morph
+        views['morphology_quality'] = morph[[c for c in morph if c.startswith('morph_quality_')]]
     return views
 
 
-def _pipeline(model) -> Pipeline:
+def _pipeline(model) -> BaseEstimator:
+    # Soft model requires raw units and NaNs to identify absent candidates.
+    if isinstance(model, SoftConjunctionClassifier):
+        return clone(model)
     return make_pipeline(
         SimpleImputer(strategy='median', keep_empty_features=True), StandardScaler(), clone(model),
     )
@@ -127,7 +137,7 @@ class FittedMember:
     name: str
     feature_set: str
     columns: tuple[str, ...]
-    model: Pipeline
+    model: BaseEstimator
 
 
 @dataclass
@@ -195,7 +205,7 @@ def select_binary_classifier(
         random_state=random_state, n_jobs=1,
     )
     xgb5 = clone(xgb).set_params(max_depth=5)
-    # Compare shape pooling and dual ranking on the same group folds.
+    # Compare the previous feature-based estimators with validated new candidates.
     specs = [
         ('Histogram Boosting (15 leaves)', 'event_global_shape', event_hist),
         ('XGBoost (depth 3)', 'event_dual_rank', xgb),
@@ -204,11 +214,16 @@ def select_binary_classifier(
         ('XGBoost (depth 3)', 'event_global_shape', xgb),
         ('XGBoost (depth 5)', 'event_dual_rank', xgb5),
         ('XGBoost (depth 3)', 'event_global', xgb),
+        ('Histogram Boosting (15 leaves, morphology)', 'morphology_candidates', event_hist),
+        ('XGBoost (depth 5, morphology)', 'morphology_candidates', xgb5),
+        ('Soft morphology conjunction', 'morphology_candidates', SoftConjunctionClassifier()),
+        ('Soft morphology (data initialization)', 'morphology_candidates',
+         SoftConjunctionClassifier(initialization='data')),
     ]
     views = _feature_views(features)
-    if 'event_global_shape' not in views:
+    if 'event_global_shape' not in views or 'morphology_candidates' not in views:
         raise ValueError(
-            'Не найдены событийные признаки. Пересчитайте признаки: '
+            'Не найдены событийные или морфологические признаки (схема v4). Пересчитайте признаки: '
             'python -m src.feature_extraction.real_feature_extractor'
         )
     trials = []
