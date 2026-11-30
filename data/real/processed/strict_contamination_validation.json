@@ -1,0 +1,344 @@
+{
+  "scope": "4,880 actual signal windows in 16 archives; reference labels are physical auto-labels, not independent expert labels. Four external archives reused from prior experiments, not a new blind set.",
+  "old_thresholds": {
+    "depth_adc": 40,
+    "symmetry_ratio": 0.25
+  },
+  "new_thresholds": {
+    "depth_adc": 35,
+    "symmetry_ratio": 0.4
+  },
+  "old_class_counts": {
+    "-1": 7,
+    "0": 4374,
+    "1": 492,
+    "2": 6,
+    "3": 1
+  },
+  "audit": {
+    "thresholds": {
+      "amplitude_loss_sum_adc": 100,
+      "amplitude_loss_component_adc": 50,
+      "adc_outlier_span_fraction": 0.95,
+      "contamination_min_depth_adc": 35,
+      "contamination_max_periods": 20,
+      "contamination_symmetry_gap_periods": 12,
+      "contamination_symmetry_ratio": 0.4,
+      "contamination_distant_mirror_ratio": 0.5,
+      "noise_snr_db": 15.0,
+      "phase_deviation_deg": 5.0,
+      "reference_amplitude_adc": {
+        "1": 800.25,
+        "3": 692.5,
+        "4": 397.5,
+        "5": 528.5,
+        "7": 569.5,
+        "9": 553.0
+      }
+    },
+    "windows": 4880,
+    "sweeps": [
+      {
+        "depth_adc": 30,
+        "counts": {
+          "0": 3792,
+          "1": 1074,
+          "-1": 7,
+          "5": 3,
+          "2": 3,
+          "3": 1
+        }
+      },
+      {
+        "depth_adc": 35,
+        "counts": {
+          "0": 3997,
+          "1": 869,
+          "-1": 7,
+          "5": 3,
+          "2": 3,
+          "3": 1
+        }
+      },
+      {
+        "depth_adc": 40,
+        "counts": {
+          "0": 4177,
+          "1": 689,
+          "-1": 7,
+          "5": 3,
+          "2": 3,
+          "3": 1
+        }
+      }
+    ],
+    "review_events": 4836,
+    "review_windows": 1991,
+    "matched_windows": 4880,
+    "unmatched_old": 0,
+    "unmatched_new": 0,
+    "transitions": {
+      "-1": {
+        "-1": 7,
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "3": 0
+      },
+      "0": {
+        "-1": 0,
+        "0": 3997,
+        "1": 0,
+        "2": 0,
+        "3": 0
+      },
+      "1": {
+        "-1": 0,
+        "0": 377,
+        "1": 492,
+        "2": 0,
+        "3": 0
+      },
+      "2": {
+        "-1": 0,
+        "0": 0,
+        "1": 0,
+        "2": 3,
+        "3": 0
+      },
+      "3": {
+        "-1": 0,
+        "0": 0,
+        "1": 0,
+        "2": 0,
+        "3": 1
+      },
+      "5": {
+        "-1": 0,
+        "0": 0,
+        "1": 0,
+        "2": 3,
+        "3": 0
+      }
+    }
+  },
+  "reported_example": {
+    "archive": "truedata_010926.zip",
+    "episode": 1,
+    "part": 11,
+    "channel": 4,
+    "observed_depth_adc": 59.0,
+    "duration_periods": 14,
+    "local_mirror_adc": 22.0,
+    "local_mirror_ratio": 0.3728813559322034,
+    "old_accepted_depth_adc": 0.0,
+    "new_accepted_depth_adc": 59.0,
+    "old_class": 0,
+    "new_class": 1
+  },
+  "training_only_depth_and_model_trials": [
+    {
+      "depth": 30,
+      "model": "hist15",
+      "view": "event_global_shape",
+      "threshold": 0.298768381896314,
+      "oof_f1": 0.7591888466413181,
+      "ap": 0.8387145598032361
+    },
+    {
+      "depth": 30,
+      "model": "xgb",
+      "view": "event_dual_rank",
+      "threshold": 0.31384679675102234,
+      "oof_f1": 0.7670078266104756,
+      "ap": 0.8336220899464458
+    },
+    {
+      "depth": 35,
+      "model": "hist15",
+      "view": "event_global_shape",
+      "threshold": 0.2993461926505045,
+      "oof_f1": 0.7636932707355244,
+      "ap": 0.8421410429059163
+    },
+    {
+      "depth": 35,
+      "model": "xgb",
+      "view": "event_dual_rank",
+      "threshold": 0.34078094363212585,
+      "oof_f1": 0.7681920480120029,
+      "ap": 0.843276959897183
+    },
+    {
+      "depth": 35,
+      "model": "hist15",
+      "view": "event_dual_rank",
+      "threshold": 0.3689735418877998,
+      "oof_f1": 0.7812752219531881,
+      "ap": 0.8616303787341121
+    },
+    {
+      "depth": 35,
+      "model": "hist31",
+      "view": "event_dual_rank",
+      "threshold": 0.23854033511637904,
+      "oof_f1": 0.7720644666155028,
+      "ap": 0.850822106523055
+    },
+    {
+      "depth": 35,
+      "model": "xgb",
+      "view": "event_global_shape",
+      "threshold": 0.43422362208366394,
+      "oof_f1": 0.7559183673469388,
+      "ap": 0.8342308026273756
+    },
+    {
+      "depth": 35,
+      "model": "xgb5",
+      "view": "event_dual_rank",
+      "threshold": 0.25891271233558655,
+      "oof_f1": 0.7762081784386617,
+      "ap": 0.8542848544297287
+    },
+    {
+      "depth": 35,
+      "model": "xgb",
+      "view": "event_global",
+      "threshold": 0.3788582980632782,
+      "oof_f1": 0.7116843702579666,
+      "ap": 0.7726128697573115
+    },
+    {
+      "depth": 40,
+      "model": "hist15",
+      "view": "event_global_shape",
+      "threshold": 0.18629208608325382,
+      "oof_f1": 0.7598499061913695,
+      "ap": 0.8392148354144281
+    },
+    {
+      "depth": 40,
+      "model": "xgb",
+      "view": "event_dual_rank",
+      "threshold": 0.25533628463745117,
+      "oof_f1": 0.7535971223021584,
+      "ap": 0.8249541632362487
+    }
+  ],
+  "alternative_model_trials_training_only": [
+    {
+      "model": "cat4",
+      "threshold": 0.35506104236080605,
+      "oof_f1": 0.767019667170953
+    },
+    {
+      "model": "cat5",
+      "threshold": 0.31586693962975826,
+      "oof_f1": 0.7680722891566266
+    },
+    {
+      "model": "cat6",
+      "threshold": 0.3039495501824544,
+      "oof_f1": 0.7701674277016743
+    },
+    {
+      "model": "extra",
+      "threshold": 0.3416686250655181,
+      "oof_f1": 0.7369207772795217
+    }
+  ],
+  "multiple_instance_learning": {
+    "params": [
+      31,
+      2,
+      12
+    ],
+    "threshold": 0.49739029361392817,
+    "oof_f1": 0.7721893491124261,
+    "holdout": {
+      "f1": 0.7717842323651453,
+      "precision": 0.7209302325581395,
+      "recall": 0.8303571428571429,
+      "ap": 0.8256899696777861,
+      "confusion": [
+        [
+          934,
+          72
+        ],
+        [
+          38,
+          186
+        ]
+      ]
+    }
+  },
+  "previous_event_ensemble_against_revised_labels": {
+    "f1": 0.5978260869565217,
+    "precision": 0.7638888888888888,
+    "recall": 0.49107142857142855,
+    "confusion": [
+      [
+        972,
+        34
+      ],
+      [
+        114,
+        110
+      ]
+    ],
+    "n": 1230,
+    "note": "Previous event ensemble was trained on old auto-labels; re-scored against new labels without retraining."
+  },
+  "selected": {
+    "model": "Histogram Boosting (15 leaves) + XGBoost (depth 5)",
+    "feature_set": "event_dual_rank",
+    "test_archives": [
+      "truedata_180826.zip",
+      "truedata_200826.zip",
+      "truedata_260826.zip",
+      "truedata_270826.zip"
+    ],
+    "archive_cv_folds": 5,
+    "oof_f1": 0.7849720223820943,
+    "probability_threshold": 0.3622227689239721,
+    "holdout_f1": 0.7966457023060797,
+    "holdout_precision": 0.7509881422924901,
+    "holdout_recall": 0.8482142857142857,
+    "holdout_average_precision": 0.8810392850454793,
+    "holdout_confusion_matrix": [
+      [
+        943,
+        63
+      ],
+      [
+        34,
+        190
+      ]
+    ],
+    "holdout_support": {
+      "Ideal": 1006,
+      "Contamination": 224
+    },
+    "sensitive_mode": {
+      "requested_oof_recall": 0.95,
+      "threshold": 0.02476281317142353,
+      "oof_f1": 0.652127659574468,
+      "oof_recall": 0.9503875968992248,
+      "holdout_f1": 0.6821705426356589,
+      "holdout_precision": 0.5225653206650831,
+      "holdout_recall": 0.9821428571428571,
+      "holdout_confusion_matrix": [
+        [
+          805,
+          201
+        ],
+        [
+          4,
+          220
+        ]
+      ]
+    }
+  },
+  "limits": "0.90 positive-class F1 not demonstrated. The auto-label rule cannot be scored against itself as independent validation. Other classes 2, 3 and 5 occur in just one archive each; 7 records are unlabeled due to invalid/unknown signals."
+}

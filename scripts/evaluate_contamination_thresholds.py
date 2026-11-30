@@ -29,7 +29,8 @@ def main():
     parser.add_argument('--out', type=Path, default=Path('physical_threshold_trials.json'))
     args = parser.parse_args()
     cfg = load_config()
-    label_config = {**cfg['data']['real']['auto_label'], 'contamination_min_depth_adc': 40}
+    label_config = cfg['data']['real']['auto_label']
+    reference_depth = label_config['contamination_min_depth_adc']
     extractor = RealFeatureExtractor(label_config=label_config)
     frame = pd.read_csv(args.features, sep=';', low_memory=False)
     scores = extractor._defect_scores(frame)
@@ -55,9 +56,10 @@ def main():
         results.append({
             'physical_training_threshold': threshold,
             'positive_training': int(alternative.sum()),
-            'OOF_f1_against_original_40': f,
+            'reference_depth_adc': reference_depth,
+            'OOF_f1_against_configured_labels': f,
             'OOF_f1_against_changed_labels': alternate_f1,
-            'OOF_AP_against_original_40': float(average_precision_score(y, probability)),
+            'OOF_AP_against_configured_labels': float(average_precision_score(y, probability)),
             'probability_threshold': t,
         })
     args.out.write_text(json.dumps(results, indent=2) + '\n')

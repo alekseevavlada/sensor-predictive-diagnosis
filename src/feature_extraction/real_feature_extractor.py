@@ -15,6 +15,7 @@ from sklearn.metrics import silhouette_samples
 from sklearn.preprocessing import StandardScaler
 from typing import Dict, Iterator, List, Optional, Tuple
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from itertools import combinations
 import logging
@@ -253,6 +254,9 @@ class RotationDirectionDetector:
         return sin_signal, cos_signal
 
 
+REAL_FEATURE_SCHEMA_VERSION = 3
+
+
 class RealFeatureExtractor:
     SUM_CHANNELS = (1, 3)
     COMPONENT_PAIRS = {'5+9': (5, 9), '4+7': (4, 7)}
@@ -278,10 +282,10 @@ class RealFeatureExtractor:
             'amplitude_loss_sum_adc': 100,
             'amplitude_loss_component_adc': 50,
             'adc_outlier_span_fraction': 0.95,
-            'contamination_min_depth_adc': 40,
+            'contamination_min_depth_adc': 35,
             'contamination_max_periods': 20,
             'contamination_symmetry_gap_periods': 12,
-            'contamination_symmetry_ratio': 0.25,
+            'contamination_symmetry_ratio': 0.40,
             'contamination_distant_mirror_ratio': 0.50,
             'noise_snr_db': 15.0,
             'phase_deviation_deg': 5.0,
@@ -641,6 +645,17 @@ class RealFeatureExtractor:
                     equal_lag[j] = False
                     if equal_lag.any():
                         regularity = max(regularity, float(min(similarity[j], similarity[equal_lag].max())))
+                # Distinguish a sustained one-sided excursion from common-mode
+                # changes and periodic fluctuations, without accepting/rejecting it.
+                opposite = observed[1-side]
+                opposite_inside = opposite[left:right+1]
+                opposite_context = np.r_[opposite[l:left], opposite[right+1:r]]
+                context_median = float(np.median(opposite_context)) if len(opposite_context) else 0.
+                opposite_excess = float(np.max(opposite_inside) - context_median) / (h + eps)
+                mirror_inside = float(np.max(opposite_inside)) / (h + eps)
+                surrounding = np.r_[t[l:left], t[right+1:r]]
+                surroundings_ratio = float(np.percentile(surrounding, 90)) / (h + eps) if len(surrounding) else 0.
+                half_area = float(np.sum(np.maximum(t[left:right+1] - .5*h, 0))) / (h*duration + eps)
                 # Independent robust background scatter.
                 noise = max(1., 1.4826 * np.median(np.abs(t - np.median(t))))
                 snr = h / noise
@@ -657,11 +672,14 @@ class RealFeatureExtractor:
                     'distant_mirror':distant_mirror, 'repeat_max':repeat_max,
                     'repeat_count':repeat_count, 'regularity':regularity,
                     'snr':snr, 'edge':edge, 'score':score,
+                    'opposite_excess': opposite_excess, 'mirror_inside': mirror_inside,
+                    'surroundings_ratio': surroundings_ratio, 'half_area': half_area,
                     'shape_ratio':area/(h*max(duration,1)), 'position':p/max(1,len(t)-1),
                 }))
         names = ('height','prominence','width','duration','area','local_mirror',
                  'signed_mirror','distant_mirror','repeat_max','repeat_count','regularity',
-                 'snr','edge','score','shape_ratio','position')
+                 'snr','edge','score','shape_ratio','position',
+                 'opposite_excess','mirror_inside','surroundings_ratio','half_area')
         result = {'env_event_count': float(len(candidates))}
         # Select by peak height and by soft morphology, not by accepted label events.
         ranked = sorted(candidates, key=lambda c: (c[0], c[1]), reverse=True)
@@ -949,6 +967,7 @@ class RealFeatureExtractor:
                         signals.update(zip(self.COMPONENT_PAIRS[channel.name], (channel.w1, channel.w2)))
                 metadata = {
                     'archive': ep_data['archive'], 'episode': ep_data['episode'], 'part': ep_data['part'],
+                    'feature_schema_version': REAL_FEATURE_SCHEMA_VERSION,
                 }
                 full_scale = self.config.adc_max * self.label_thresholds['adc_outlier_span_fraction']
                 spans = {channel: int(np.ptp(raw)) for channel, raw in signals.items()}
@@ -1185,6 +1204,7 @@ class RealFeatureExtractor:
             frozenset({'amplitude_loss', 'noise', 'phase_imbalance'}):                14,
         }
 
+        df_features = df_features.copy()
         df_features['class_label'] = defects.apply(
             lambda row: DEFECT_TO_CLASS.get(frozenset(row.index[row]), -1), axis=1
         ).where(valid, -1)
@@ -1200,6 +1220,32 @@ class RealFeatureExtractor:
             logger.warning(f"Не размечено (недостаточно данных или неизвестная комбинация): {n_unlabeled}")
 
         return df_features
+
+    def review_ideal_candidates(self, df_labeled: pd.DataFrame) -> pd.DataFrame:
+        """Rank class-0 windows with a substantial excursion rejected by the physical filters.
+
+        This is a manual-review queue, not a new class label: symmetric or repeated
+        excursions can be valid. Never use the queue itself as a model target.
+        """
+        columns = ['archive', 'episode', 'part', 'channel', 'observed_peak_adc',
+                   'accepted_depth_adc', 'soft_score', 'class_label']
+        ideal = df_labeled.loc[df_labeled['class_label'].eq(0)]
+        records = []
+        limit = self.label_thresholds['contamination_min_depth_adc']
+        for channel in self.DIAGNOSTIC_CHANNELS:
+            prefix = f'ch{channel}_'
+            names = [prefix + 'env_event_largest_height', prefix + 'dip_depth_adc',
+                     prefix + 'env_event_largest_score']
+            if not set(names).issubset(ideal):
+                continue
+            flagged = ideal.loc[ideal[names[0]].ge(limit), ['archive', 'episode', 'part', *names]].copy()
+            flagged.columns = ['archive', 'episode', 'part', 'observed_peak_adc', 'accepted_depth_adc', 'soft_score']
+            records.append(flagged.assign(channel=channel, class_label=0))
+        if not records:
+            return pd.DataFrame(columns=columns)
+        return (pd.concat(records, ignore_index=True)[columns]
+                .sort_values(['soft_score', 'observed_peak_adc'], ascending=False)
+                .reset_index(drop=True))
 
     def balance_classes(self, df: pd.DataFrame, strategy: str = 'oversample', random_state: int = 42) -> pd.DataFrame:
         """
@@ -1297,12 +1343,28 @@ class RealFeatureExtractor:
                         plt.close()
 
 
+def validate_real_feature_cache(df: pd.DataFrame, thresholds_path, extractor: RealFeatureExtractor):
+    """Reject stale cycle measurements or class labels, rather than silently training on them."""
+    command = 'python -m src.feature_extraction.real_feature_extractor'
+    version = df.get('feature_schema_version')
+    if version is None or df.empty or not version.eq(REAL_FEATURE_SCHEMA_VERSION).all():
+        raise ValueError(f'Устаревшие признаки. Пересчитайте таблицу из raw: {command}')
+    try:
+        with open(thresholds_path, encoding='utf-8') as f:
+            stored = json.load(f)
+    except (OSError, ValueError) as exc:
+        raise ValueError(f'Нет актуальных порогов авторазметки. Выполните: {command}') from exc
+    current = json.loads(json.dumps(extractor.label_thresholds))
+    if stored != current:
+        raise ValueError(f'Пороги авторазметки изменены. Пересчитайте таблицу из raw: {command}')
+
+
 def select_real_model_features(df: pd.DataFrame) -> pd.DataFrame:
     """Исключает метаданные и признаки, напрямую определяющие автоматические метки."""
     excluded = {
         'class_label', 'archive', 'episode', 'part', 'filename', 'signal_length',
         'rotation_direction', 'sin_channel', 'cos_channel',
-        'adc_outlier_channels', 'adc_outlier_span_adc',
+        'adc_outlier_channels', 'adc_outlier_span_adc', 'feature_schema_version',
         'sin_SNR_dB', 'cos_SNR_dB', 'sin_noise_to_signal_ratio', 'cos_noise_to_signal_ratio',
         'ellipse_phase_shift_rad', 'ellipse_phase_shift_deg', 'phase_orthogonality_error',
     }
@@ -1433,6 +1495,10 @@ if __name__ == "__main__":
     with open(os.path.join(processed_dir, 'auto_label_thresholds.json'), 'w', encoding='utf-8') as f:
         json.dump(df_labeled.attrs['auto_label_thresholds'], f, indent=2)
 
+    review = extractor.review_ideal_candidates(df_labeled)
+    review.to_csv(os.path.join(processed_dir, 'ideal_review_candidates.csv'), sep=';', index=False)
+    logger.info("Кандидаты для ручной проверки класса Ideal: %d событий по каналам", len(review))
+
     threshold_report = extractor.threshold_diagnostics(df_labeled)
     with open(os.path.join(processed_dir, 'threshold_diagnostics.json'), 'w', encoding='utf-8') as f:
         json.dump(threshold_report, f, indent=2)
@@ -1450,7 +1516,8 @@ if __name__ == "__main__":
 
     metadata = {
         'total_episodes': len(df_features),
-        'total_features': df_features.shape[1] - 1,
+        'total_features': df_features.shape[1],
+        'feature_schema_version': REAL_FEATURE_SCHEMA_VERSION,
         'labeled_rows': len(df_train),
         'archives_processed': df_features['archive'].nunique() if 'archive' in df_features.columns else 0,
         'mean_thd_sin': float(df_features['sin_THD_percent'].mean()) if 'sin_THD_percent' in df_features.columns else 0,
@@ -1468,5 +1535,15 @@ if __name__ == "__main__":
     print(f"\nМетаданные сохранены в {os.path.join(processed_dir, 'metadata.json')}")
 
     if config.get('output', {}).get('save_plots', True):
-        plots_output_dir = os.path.join(base_dir, 'outputs', 'real_signals')
-        extractor.plot_sample_signals_by_class(df_train, raw_dir, plots_output_dir, max_samples=50)
+        # A changed class must never leave an old PNG in the current run.
+        # Preserve earlier output directories rather than deleting user files.
+        plots_root = Path(base_dir) / 'outputs' / 'real_signals'
+        timestamp = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S%fZ')
+        plots_output_dir = plots_root / f'schema_{REAL_FEATURE_SCHEMA_VERSION}_{timestamp}'
+        extractor.plot_sample_signals_by_class(df_train, raw_dir, str(plots_output_dir), max_samples=50)
+        (plots_root / 'latest_run.json').write_text(json.dumps({
+            'directory': plots_output_dir.name,
+            'feature_schema_version': REAL_FEATURE_SCHEMA_VERSION,
+            'auto_label_thresholds': extractor.label_thresholds,
+        }, indent=2), encoding='utf-8')
+        logger.info("Графики актуальной разметки: %s", plots_output_dir)
