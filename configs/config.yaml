@@ -44,7 +44,8 @@ data:
       reference_amplitude_adc: {1: 800.25, 3: 692.5, 4: 397.5, 5: 528.5, 7: 569.5, 9: 553.0}
       contamination_min_depth_adc: 80
       contamination_max_periods: 20
-      contamination_symmetry_gap_periods: 4
+      contamination_symmetry_gap_periods: 8
+      contamination_symmetry_ratio: 0.35
       noise_snr_db: 15.0
       phase_deviation_deg: 5.0
 
