@@ -1,10 +1,10 @@
 {
   "total_episodes": 4880,
-  "total_features": 97,
-  "labeled_rows": 4880,
+  "total_features": 99,
+  "labeled_rows": 4873,
   "archives_processed": 16,
-  "mean_thd_sin": 5.042540718956846,
-  "mean_ellipticity": 0.8332924646590735,
+  "mean_thd_sin": 5.0423942520051135,
+  "mean_ellipticity": 0.8332986933060785,
   "config": {
     "fs": 200000,
     "f_sig": 2000,

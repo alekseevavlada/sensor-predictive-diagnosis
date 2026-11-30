@@ -42,10 +42,12 @@ data:
       amplitude_loss_sum_adc: 100
       amplitude_loss_component_adc: 50
       reference_amplitude_adc: {1: 800.25, 3: 692.5, 4: 397.5, 5: 528.5, 7: 569.5, 9: 553.0}
-      contamination_min_depth_adc: 80
+      adc_outlier_span_fraction: 0.95
+      contamination_min_depth_adc: 40
       contamination_max_periods: 20
-      contamination_symmetry_gap_periods: 8
-      contamination_symmetry_ratio: 0.35
+      contamination_symmetry_gap_periods: 12
+      contamination_symmetry_ratio: 0.25
+      contamination_distant_mirror_ratio: 0.50
       noise_snr_db: 15.0
       phase_deviation_deg: 5.0
 
