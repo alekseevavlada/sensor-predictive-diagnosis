@@ -4,18 +4,22 @@ from itertools import combinations
 import numpy as np
 import pandas as pd
 from sklearn.base import BaseEstimator, clone
-from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
 from sklearn.impute import SimpleImputer
 from sklearn.metrics import average_precision_score, precision_recall_curve
 from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.pipeline import Pipeline, make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from src.feature_extraction.contamination_candidates import MORPHOLOGY_COLUMNS
+from src.feature_extraction.contamination_candidates import (
+    EVIDENCE_FIELDS, MORPHOLOGY_COLUMNS, N_HEIGHT, N_RANKED, candidate_array,
+    oriented_candidate_inputs,
+)
 from src.feature_extraction.soft_contamination import SoftConjunctionClassifier
 
 CHANNELS = (1, 3, 4, 5, 7, 9)
-MODEL_SELECTION_API_VERSION = 3
+MODEL_SELECTION_API_VERSION = 4
+RF_FEATURE_SET = "oriented_morphology_72"
 
 
 def best_f1_threshold(labels: np.ndarray, probabilities: np.ndarray, *, min_recall: float = 0.) -> tuple[float, float]:
@@ -32,6 +36,27 @@ def best_f1_threshold(labels: np.ndarray, probabilities: np.ndarray, *, min_reca
     index = np.flatnonzero(scores == scores.max())[-1]
     return float(thresholds[index]), float(scores[index])
 
+
+
+def random_forest_features(features: pd.DataFrame) -> pd.DataFrame:
+    """One window, one vector: 8 ranked candidates × 9 oriented measurements.
+
+    No class labels, accepted physical-rule scores, learned soft classifier,
+    or MIL pooling are used. Invalid candidates remain missing until a
+    training-fitted median imputer fills them.
+    """
+    oriented, valid = oriented_candidate_inputs(candidate_array(features))
+    oriented = np.where(valid[:, :, None], oriented, np.nan)
+    columns = [
+        f"rf_{rank}_{k+1}_{name}"
+        for rank, count in (("quality", N_RANKED), ("height", N_HEIGHT))
+        for k in range(count)
+        for name in EVIDENCE_FIELDS
+    ]
+    return pd.DataFrame(
+        oriented.reshape(len(features), len(columns)).astype(np.float32),
+        index=features.index, columns=columns,
+    )
 
 def _feature_views(features: pd.DataFrame) -> dict[str, pd.DataFrame]:
     """Build the exact feature sets validated on grouped training folds."""
@@ -155,6 +180,10 @@ class BinaryModelSelection:
 
     def predict_proba(self, features: pd.DataFrame) -> np.ndarray:
         # Reindex to training schema: the model must not depend on CSV column order.
+        if len(self.members) == 1 and self.members[0].feature_set == RF_FEATURE_SET:
+            member = self.members[0]
+            matrix = random_forest_features(features).reindex(columns=member.columns)
+            return member.model.predict_proba(matrix)
         views = _feature_views(features)
         return np.mean([
             member.model.predict_proba(views[member.feature_set].reindex(columns=member.columns))
@@ -165,20 +194,7 @@ class BinaryModelSelection:
         return (self.predict_proba(features)[:, 1] >= self.threshold).astype(int)
 
 
-def select_binary_classifier(
-    features: pd.DataFrame, labels: np.ndarray, archives: np.ndarray, *,
-    cv_folds: int = 5, random_state: int = 42, sensitivity_recall: float = .95,
-) -> BinaryModelSelection:
-    """Select the baseline or event-aware boosted ensemble using training OOF F1.
-
-    No held-out archives are passed to this function. Every imputer, scaler and
-    classifier is fitted on the training portion of its group fold only.
-    """
-    try:
-        from xgboost import XGBClassifier
-    except ImportError as exc:
-        raise ImportError('Установите XGBoost: python -m pip install xgboost') from exc
-
+def _grouped_training_folds(features, labels, archives, cv_folds, random_state):
     y = np.asarray(labels)
     groups = np.asarray(archives)
     if not (len(features) == len(y) == len(groups)):
@@ -194,6 +210,116 @@ def select_binary_classifier(
     folds = list(splitter.split(features, y, groups))
     if any(np.unique(y[left]).size != 2 for left, _ in folds):
         raise ValueError('Не удалось сформировать обучающие фолды с обоими классами.')
+
+    return y, groups, folds
+
+
+def _rf_pipeline(params, random_state, n_jobs):
+    return make_pipeline(
+        SimpleImputer(strategy="median", keep_empty_features=True),
+        RandomForestClassifier(random_state=random_state, n_jobs=n_jobs, **params),
+    )
+
+
+def _rf_parameter_grid():
+    """Prespecified window-level RF search on a single 72-feature representation."""
+    # Same search space as the oriented-morphology experiment; no test scores
+    # enter configuration or threshold selection.
+    configurations = [
+        (160, None, 1, "sqrt", None),
+        (160, 12, 2, .5, "balanced_subsample"),
+        (240, None, 1, .5, None),
+        (240, None, 1, 1., "balanced_subsample"),
+        (240, None, 2, 1., None),
+        (240, None, 4, .5, None),
+        (240, 10, 2, .75, None),
+        (240, 16, 1, .75, "balanced"),
+        (240, None, 3, .75, None),
+        (240, 8, 3, 1., "balanced_subsample"),
+    ]
+    return [
+        dict(n_estimators=trees, max_depth=depth, min_samples_leaf=leaf,
+             max_features=features, class_weight=weight)
+        for trees, depth, leaf, features, weight in configurations
+    ]
+
+
+def select_binary_classifier(
+    features: pd.DataFrame, labels: np.ndarray, archives: np.ndarray, *,
+    cv_folds: int = 5, random_state: int = 42, sensitivity_recall: float = .95,
+    n_jobs: int = -1,
+) -> BinaryModelSelection:
+    """Select one ordinary Random Forest on training-only grouped OOF F1.
+
+    Hyperparameters and the classification threshold are fitted using only
+    training archives. Each fold fits a fresh median imputer and a forest.
+    The winning forest is refitted on all training windows; there is no
+    voting over multiple models, candidate-level training, or max pooling.
+    """
+    y, _, folds = _grouped_training_folds(features, labels, archives, cv_folds, random_state)
+    matrix = random_forest_features(features)
+    trials, oof = [], []
+
+    def evaluate(params):
+        probabilities = np.full(len(y), np.nan)
+        for left, right in folds:
+            fitted = _rf_pipeline(params, random_state, n_jobs).fit(matrix.iloc[left], y[left])
+            probabilities[right] = fitted.predict_proba(matrix.iloc[right])[:, 1]
+        threshold, score = best_f1_threshold(y, probabilities)
+        trials.append({
+            "model": "Random Forest",
+            "feature_set": RF_FEATURE_SET,
+            "params": dict(params),
+            "threshold": threshold,
+            "oof_f1": score,
+            "oof_ap": float(average_precision_score(y, probabilities)),
+        })
+        oof.append(probabilities)
+
+    for params in _rf_parameter_grid():
+        evaluate(params)
+    best = max(trials, key=lambda trial: trial["oof_f1"])
+    evaluate({**best["params"], "n_estimators": 600})
+
+    winner = max(range(len(trials)), key=lambda i: trials[i]["oof_f1"])
+    best = trials[winner]
+    selected_oof = oof[winner]
+    sensitivity_threshold, sensitivity_f1 = best_f1_threshold(
+        y, selected_oof, min_recall=sensitivity_recall,
+    )
+    sensitivity_oof_recall = float((selected_oof[y == 1] >= sensitivity_threshold).mean())
+    model = _rf_pipeline(best["params"], random_state, n_jobs).fit(matrix, y)
+    member = FittedMember("Random Forest", RF_FEATURE_SET, tuple(matrix.columns), model)
+    return BinaryModelSelection(
+        name="Random Forest (oriented morphology)",
+        feature_set=RF_FEATURE_SET,
+        threshold=best["threshold"],
+        oof_f1=best["oof_f1"],
+        archive_folds=len(folds),
+        trials=trials,
+        members=(member,),
+        sensitivity_threshold=sensitivity_threshold,
+        sensitivity_oof_f1=sensitivity_f1,
+        sensitivity_oof_recall=sensitivity_oof_recall,
+    )
+
+
+def select_morphology_classifier(
+    features: pd.DataFrame, labels: np.ndarray, archives: np.ndarray, *,
+    cv_folds: int = 5, random_state: int = 42, sensitivity_recall: float = .95,
+) -> BinaryModelSelection:
+    """Select the baseline or event-aware boosted ensemble using training OOF F1.
+
+    No held-out archives are passed to this function. Every imputer, scaler and
+    classifier is fitted on the training portion of its group fold only.
+    """
+    try:
+        from xgboost import XGBClassifier
+    except ImportError as exc:
+        raise ImportError('Установите XGBoost: python -m pip install xgboost') from exc
+
+    y, groups, folds = _grouped_training_folds(features, labels, archives, cv_folds, random_state)
+    fold_count = len(folds)
 
     event_hist = HistGradientBoostingClassifier(
         max_iter=240, max_leaf_nodes=15, l2_regularization=1, random_state=random_state,

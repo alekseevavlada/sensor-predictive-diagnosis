@@ -23,7 +23,7 @@ from src.feature_extraction.real_feature_extractor import (
     RealFeatureExtractor, load_config, select_real_model_features, validate_real_feature_cache,
 )
 from src.feature_extraction.real_model_selection import (
-    _feature_views, _pipeline, best_f1_threshold, select_binary_classifier,
+    _feature_views, _pipeline, best_f1_threshold, select_morphology_classifier,
 )
 from src.feature_extraction.soft_contamination import SoftConjunctionClassifier
 
@@ -119,7 +119,7 @@ def main():
         depth = ex._defect_scores(data)['contamination_min_depth_adc'].to_numpy()
         report['physical_threshold_sweep'] = threshold_sweep(Xtrain, y[train], depth[train], groups[train])
     report['nested_validation'] = nested_soft(Xtrain, y[train], groups[train])
-    selection = select_binary_classifier(Xtrain, y[train], groups[train])
+    selection = select_morphology_classifier(Xtrain, y[train], groups[train])
     probabilities = selection.predict_proba(X.loc[test])[:, 1]
     report['selected'] = {'name': selection.name, 'oof_f1': selection.oof_f1,
                           'threshold': selection.threshold, 'holdout': metrics(y[test], probabilities, selection.threshold)}
