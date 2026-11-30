@@ -28,41 +28,49 @@
     "truedata_270826.zip"
   ],
   "archive_cv_folds": 5,
-  "model": "Soft morphology conjunction",
-  "feature_set": "morphology_candidates",
-  "oof_f1": 0.939873417721519,
-  "probability_threshold": 0.5410504910161915,
-  "holdout_f1": 0.9227272727272727,
-  "holdout_f1_at_0_5": 0.9151785714285714,
-  "holdout_precision": 0.9398148148148148,
-  "holdout_recall": 0.90625,
-  "holdout_average_precision": 0.9759033989689666,
+  "model": "Random Forest (oriented morphology)",
+  "feature_set": "oriented_morphology_72",
+  "n_features": 72,
+  "rf_params": {
+    "n_estimators": 240,
+    "max_depth": 16,
+    "min_samples_leaf": 1,
+    "max_features": 0.75,
+    "class_weight": "balanced"
+  },
+  "oof_f1": 0.9101497504159733,
+  "probability_threshold": 0.7611739317023384,
+  "holdout_f1": 0.9252336448598131,
+  "holdout_f1_at_0_5": 0.9119638826185101,
+  "holdout_precision": 0.9705882352941176,
+  "holdout_recall": 0.8839285714285714,
+  "holdout_average_precision": 0.9614157491004243,
   "holdout_confusion_matrix": [
     [
-      993,
-      13
+      1000,
+      6
     ],
     [
-      21,
-      203
+      26,
+      198
     ]
   ],
   "sensitive_mode": {
     "requested_oof_recall": 0.95,
-    "threshold": 0.26408211319578945,
-    "oof_f1": 0.8970051132213295,
-    "oof_recall": 0.951937984496124,
-    "holdout_f1": 0.8930817610062893,
-    "holdout_precision": 0.841897233201581,
-    "holdout_recall": 0.9508928571428571,
+    "threshold": 0.17065621814475027,
+    "oof_f1": 0.7186400937866354,
+    "oof_recall": 0.9503875968992248,
+    "holdout_f1": 0.8127340823970037,
+    "holdout_precision": 0.7,
+    "holdout_recall": 0.96875,
     "holdout_confusion_matrix": [
       [
-        966,
-        40
+        913,
+        93
       ],
       [
-        11,
-        213
+        7,
+        217
       ]
     ]
   },
@@ -70,1063 +78,166 @@
     "Ideal": 1006,
     "Contamination": 224
   },
-  "baseline_holdout_f1_at_0_5": {
-    "Random Forest": 0.33279483037156704,
-    "SVC": 0.3076923076923077,
-    "XGBoost": 0.17142857142857143
-  },
   "training_trials": [
     {
-      "model": "Histogram Boosting (15 leaves)",
-      "feature_set": "event_global_shape",
-      "threshold": 0.2993461926505045,
-      "oof_f1": 0.7636932707355244,
-      "oof_ap": 0.8421410429059163
+      "model": "Random Forest",
+      "feature_set": "oriented_morphology_72",
+      "params": {
+        "n_estimators": 160,
+        "max_depth": null,
+        "min_samples_leaf": 1,
+        "max_features": "sqrt",
+        "class_weight": null
+      },
+      "threshold": 0.4375,
+      "oof_f1": 0.8721804511278195,
+      "oof_ap": 0.9353328111908159
     },
     {
-      "model": "XGBoost (depth 3)",
-      "feature_set": "event_dual_rank",
-      "threshold": 0.3508663475513458,
-      "oof_f1": 0.7739984882842025,
-      "oof_ap": 0.8488535022345614
+      "model": "Random Forest",
+      "feature_set": "oriented_morphology_72",
+      "params": {
+        "n_estimators": 160,
+        "max_depth": 12,
+        "min_samples_leaf": 2,
+        "max_features": 0.5,
+        "class_weight": "balanced_subsample"
+      },
+      "threshold": 0.598811572549304,
+      "oof_f1": 0.9072847682119206,
+      "oof_ap": 0.9496925849896097
     },
     {
-      "model": "Histogram Boosting (15 leaves)",
-      "feature_set": "event_dual_rank",
-      "threshold": 0.3689735418877998,
-      "oof_f1": 0.7812752219531881,
-      "oof_ap": 0.8616303787341121
+      "model": "Random Forest",
+      "feature_set": "oriented_morphology_72",
+      "params": {
+        "n_estimators": 240,
+        "max_depth": null,
+        "min_samples_leaf": 1,
+        "max_features": 0.5,
+        "class_weight": null
+      },
+      "threshold": 0.6375,
+      "oof_f1": 0.9008403361344539,
+      "oof_ap": 0.9398796408514899
     },
     {
-      "model": "Histogram Boosting (31 leaves)",
-      "feature_set": "event_dual_rank",
-      "threshold": 0.23854033511637904,
-      "oof_f1": 0.7720644666155028,
-      "oof_ap": 0.850822106523055
+      "model": "Random Forest",
+      "feature_set": "oriented_morphology_72",
+      "params": {
+        "n_estimators": 240,
+        "max_depth": null,
+        "min_samples_leaf": 1,
+        "max_features": 1.0,
+        "class_weight": "balanced_subsample"
+      },
+      "threshold": 0.5458333333333333,
+      "oof_f1": 0.9078838174273859,
+      "oof_ap": 0.9424069188603517
     },
     {
-      "model": "XGBoost (depth 3)",
-      "feature_set": "event_global_shape",
-      "threshold": 0.296527624130249,
-      "oof_f1": 0.762871646120377,
-      "oof_ap": 0.8337110879072458
+      "model": "Random Forest",
+      "feature_set": "oriented_morphology_72",
+      "params": {
+        "n_estimators": 240,
+        "max_depth": null,
+        "min_samples_leaf": 2,
+        "max_features": 1.0,
+        "class_weight": null
+      },
+      "threshold": 0.4595138888888889,
+      "oof_f1": 0.9081885856079406,
+      "oof_ap": 0.9324865184643163
     },
     {
-      "model": "XGBoost (depth 5)",
-      "feature_set": "event_dual_rank",
-      "threshold": 0.3496464788913727,
-      "oof_f1": 0.7671665351223362,
-      "oof_ap": 0.8495256134778555
+      "model": "Random Forest",
+      "feature_set": "oriented_morphology_72",
+      "params": {
+        "n_estimators": 240,
+        "max_depth": null,
+        "min_samples_leaf": 4,
+        "max_features": 0.5,
+        "class_weight": null
+      },
+      "threshold": 0.5235561198061196,
+      "oof_f1": 0.9027431421446385,
+      "oof_ap": 0.9418232969030241
     },
     {
-      "model": "XGBoost (depth 3)",
-      "feature_set": "event_global",
-      "threshold": 0.36816030740737915,
-      "oof_f1": 0.7072072072072072,
-      "oof_ap": 0.7684605568556947
+      "model": "Random Forest",
+      "feature_set": "oriented_morphology_72",
+      "params": {
+        "n_estimators": 240,
+        "max_depth": 10,
+        "min_samples_leaf": 2,
+        "max_features": 0.75,
+        "class_weight": null
+      },
+      "threshold": 0.4841122450755139,
+      "oof_f1": 0.9065343258891646,
+      "oof_ap": 0.938450713695901
     },
     {
-      "model": "Histogram Boosting (15 leaves, morphology)",
-      "feature_set": "morphology_candidates",
-      "threshold": 0.5077845909862794,
-      "oof_f1": 0.9012244897959184,
-      "oof_ap": 0.9495919396115966
+      "model": "Random Forest",
+      "feature_set": "oriented_morphology_72",
+      "params": {
+        "n_estimators": 240,
+        "max_depth": 16,
+        "min_samples_leaf": 1,
+        "max_features": 0.75,
+        "class_weight": "balanced"
+      },
+      "threshold": 0.7611739317023384,
+      "oof_f1": 0.9101497504159733,
+      "oof_ap": 0.943449784892394
     },
     {
-      "model": "XGBoost (depth 5, morphology)",
-      "feature_set": "morphology_candidates",
-      "threshold": 0.6125653982162476,
-      "oof_f1": 0.8933002481389578,
-      "oof_ap": 0.9488808742924127
+      "model": "Random Forest",
+      "feature_set": "oriented_morphology_72",
+      "params": {
+        "n_estimators": 240,
+        "max_depth": null,
+        "min_samples_leaf": 3,
+        "max_features": 0.75,
+        "class_weight": null
+      },
+      "threshold": 0.46070060726310724,
+      "oof_f1": 0.9051937345424567,
+      "oof_ap": 0.9381667696960739
     },
     {
-      "model": "Soft morphology conjunction",
-      "feature_set": "morphology_candidates",
-      "threshold": 0.5410504910161915,
-      "oof_f1": 0.939873417721519,
-      "oof_ap": 0.9773635883459001
+      "model": "Random Forest",
+      "feature_set": "oriented_morphology_72",
+      "params": {
+        "n_estimators": 240,
+        "max_depth": 8,
+        "min_samples_leaf": 3,
+        "max_features": 1.0,
+        "class_weight": "balanced_subsample"
+      },
+      "threshold": 0.8037434969459246,
+      "oof_f1": 0.9092422980849293,
+      "oof_ap": 0.9394860478119865
     },
     {
-      "model": "Soft morphology (data initialization)",
-      "feature_set": "morphology_candidates",
-      "threshold": 0.5404039349627953,
-      "oof_f1": 0.9391304347826087,
-      "oof_ap": 0.977387876018222
-    },
-    {
-      "model": "Histogram Boosting (15 leaves) + XGBoost (depth 3)",
-      "feature_set": "event_global_shape+event_dual_rank",
-      "threshold": 0.37092073342654985,
-      "oof_f1": 0.7765273311897106,
-      "oof_ap": 0.8522587724859096,
-      "members": [
-        {
-          "model": "Histogram Boosting (15 leaves)",
-          "feature_set": "event_global_shape",
-          "weight": 0.5
-        },
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (15 leaves) + Histogram Boosting (31 leaves)",
-      "feature_set": "event_global_shape+event_dual_rank",
-      "threshold": 0.2992515329127414,
-      "oof_f1": 0.7695924764890283,
-      "oof_ap": 0.8522931878316409,
-      "members": [
-        {
-          "model": "Histogram Boosting (15 leaves)",
-          "feature_set": "event_global_shape",
-          "weight": 0.5
-        },
-        {
-          "model": "Histogram Boosting (31 leaves)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (15 leaves) + XGBoost (depth 3)",
-      "feature_set": "event_global_shape",
-      "threshold": 0.34970388037863176,
-      "oof_f1": 0.7660586835844567,
-      "oof_ap": 0.8432241743144192,
-      "members": [
-        {
-          "model": "Histogram Boosting (15 leaves)",
-          "feature_set": "event_global_shape",
-          "weight": 0.5
-        },
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_global_shape",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (15 leaves) + XGBoost (depth 5)",
-      "feature_set": "event_global_shape+event_dual_rank",
-      "threshold": 0.3908216249587433,
-      "oof_f1": 0.7668308702791462,
-      "oof_ap": 0.8525236013860626,
-      "members": [
-        {
-          "model": "Histogram Boosting (15 leaves)",
-          "feature_set": "event_global_shape",
-          "weight": 0.5
-        },
-        {
-          "model": "XGBoost (depth 5)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (15 leaves) + XGBoost (depth 3)",
-      "feature_set": "event_global_shape+event_global",
-      "threshold": 0.38226841681568213,
-      "oof_f1": 0.7569721115537847,
-      "oof_ap": 0.8265360554075925,
-      "members": [
-        {
-          "model": "Histogram Boosting (15 leaves)",
-          "feature_set": "event_global_shape",
-          "weight": 0.5
-        },
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_global",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (15 leaves) + Histogram Boosting (15 leaves, morphology)",
-      "feature_set": "event_global_shape+morphology_candidates",
-      "threshold": 0.4209893900656231,
-      "oof_f1": 0.8818770226537217,
-      "oof_ap": 0.9466456148445361,
-      "members": [
-        {
-          "model": "Histogram Boosting (15 leaves)",
-          "feature_set": "event_global_shape",
-          "weight": 0.5
-        },
-        {
-          "model": "Histogram Boosting (15 leaves, morphology)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (15 leaves) + XGBoost (depth 5, morphology)",
-      "feature_set": "event_global_shape+morphology_candidates",
-      "threshold": 0.36709880628162267,
-      "oof_f1": 0.8703124999999999,
-      "oof_ap": 0.942242746379991,
-      "members": [
-        {
-          "model": "Histogram Boosting (15 leaves)",
-          "feature_set": "event_global_shape",
-          "weight": 0.5
-        },
-        {
-          "model": "XGBoost (depth 5, morphology)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (15 leaves) + Soft morphology conjunction",
-      "feature_set": "event_global_shape+morphology_candidates",
-      "threshold": 0.3492278281046076,
-      "oof_f1": 0.9034220532319391,
-      "oof_ap": 0.9611980237212884,
-      "members": [
-        {
-          "model": "Histogram Boosting (15 leaves)",
-          "feature_set": "event_global_shape",
-          "weight": 0.5
-        },
-        {
-          "model": "Soft morphology conjunction",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (15 leaves) + Soft morphology (data initialization)",
-      "feature_set": "event_global_shape+morphology_candidates",
-      "threshold": 0.3397675811927382,
-      "oof_f1": 0.9024943310657596,
-      "oof_ap": 0.9610766476595923,
-      "members": [
-        {
-          "model": "Histogram Boosting (15 leaves)",
-          "feature_set": "event_global_shape",
-          "weight": 0.5
-        },
-        {
-          "model": "Soft morphology (data initialization)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "XGBoost (depth 3) + Histogram Boosting (15 leaves)",
-      "feature_set": "event_dual_rank",
-      "threshold": 0.29738958977626084,
-      "oof_f1": 0.7846385542168676,
-      "oof_ap": 0.8591500505472937,
-      "members": [
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "Histogram Boosting (15 leaves)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "XGBoost (depth 3) + Histogram Boosting (31 leaves)",
-      "feature_set": "event_dual_rank",
-      "threshold": 0.2843435513790315,
-      "oof_f1": 0.7771084337349399,
-      "oof_ap": 0.8528474261825365,
-      "members": [
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "Histogram Boosting (31 leaves)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "XGBoost (depth 3) + XGBoost (depth 5)",
-      "feature_set": "event_dual_rank",
-      "threshold": 0.34762072563171387,
-      "oof_f1": 0.7749419953596288,
-      "oof_ap": 0.8515390846543097,
-      "members": [
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "XGBoost (depth 5)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "XGBoost (depth 3) + Histogram Boosting (15 leaves, morphology)",
-      "feature_set": "event_dual_rank+morphology_candidates",
-      "threshold": 0.47100342846966825,
-      "oof_f1": 0.8943894389438943,
-      "oof_ap": 0.9474606530111829,
-      "members": [
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "Histogram Boosting (15 leaves, morphology)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "XGBoost (depth 3) + XGBoost (depth 5, morphology)",
-      "feature_set": "event_dual_rank+morphology_candidates",
-      "threshold": 0.38277244567871094,
-      "oof_f1": 0.879746835443038,
-      "oof_ap": 0.9446313139049533,
-      "members": [
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "XGBoost (depth 5, morphology)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "XGBoost (depth 3) + Soft morphology conjunction",
-      "feature_set": "event_dual_rank+morphology_candidates",
-      "threshold": 0.383548229557418,
-      "oof_f1": 0.9171779141104294,
-      "oof_ap": 0.9675199008525174,
-      "members": [
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "Soft morphology conjunction",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "XGBoost (depth 3) + Soft morphology (data initialization)",
-      "feature_set": "event_dual_rank+morphology_candidates",
-      "threshold": 0.38386374002909074,
-      "oof_f1": 0.9155145929339478,
-      "oof_ap": 0.9674920458752918,
-      "members": [
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "Soft morphology (data initialization)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (15 leaves) + Histogram Boosting (31 leaves)",
-      "feature_set": "event_dual_rank",
-      "threshold": 0.33100790640674205,
-      "oof_f1": 0.7816455696202532,
-      "oof_ap": 0.859948727629488,
-      "members": [
-        {
-          "model": "Histogram Boosting (15 leaves)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "Histogram Boosting (31 leaves)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (15 leaves) + XGBoost (depth 3)",
-      "feature_set": "event_dual_rank+event_global_shape",
-      "threshold": 0.32410392703316415,
-      "oof_f1": 0.7806004618937643,
-      "oof_ap": 0.8570008245506203,
-      "members": [
-        {
-          "model": "Histogram Boosting (15 leaves)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_global_shape",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (15 leaves) + XGBoost (depth 5)",
-      "feature_set": "event_dual_rank",
-      "threshold": 0.3555030668740677,
-      "oof_f1": 0.7789305666400639,
-      "oof_ap": 0.8594147932141736,
-      "members": [
-        {
-          "model": "Histogram Boosting (15 leaves)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "XGBoost (depth 5)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (15 leaves) + XGBoost (depth 3)",
-      "feature_set": "event_dual_rank+event_global",
-      "threshold": 0.4175469457251435,
-      "oof_f1": 0.7644661776691116,
-      "oof_ap": 0.8391439857964876,
-      "members": [
-        {
-          "model": "Histogram Boosting (15 leaves)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_global",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (15 leaves) + Histogram Boosting (15 leaves, morphology)",
-      "feature_set": "event_dual_rank+morphology_candidates",
-      "threshold": 0.4421401874814245,
-      "oof_f1": 0.8870836718115352,
-      "oof_ap": 0.9493328029022109,
-      "members": [
-        {
-          "model": "Histogram Boosting (15 leaves)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "Histogram Boosting (15 leaves, morphology)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (15 leaves) + XGBoost (depth 5, morphology)",
-      "feature_set": "event_dual_rank+morphology_candidates",
-      "threshold": 0.38234911541025124,
-      "oof_f1": 0.8749016522423287,
-      "oof_ap": 0.9454375678403364,
-      "members": [
-        {
-          "model": "Histogram Boosting (15 leaves)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "XGBoost (depth 5, morphology)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (15 leaves) + Soft morphology conjunction",
-      "feature_set": "event_dual_rank+morphology_candidates",
-      "threshold": 0.36622240265864064,
-      "oof_f1": 0.9050535987748852,
-      "oof_ap": 0.9642652896150417,
-      "members": [
-        {
-          "model": "Histogram Boosting (15 leaves)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "Soft morphology conjunction",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (15 leaves) + Soft morphology (data initialization)",
-      "feature_set": "event_dual_rank+morphology_candidates",
-      "threshold": 0.3773679471966384,
-      "oof_f1": 0.9036237471087125,
-      "oof_ap": 0.964186787848541,
-      "members": [
-        {
-          "model": "Histogram Boosting (15 leaves)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "Soft morphology (data initialization)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (31 leaves) + XGBoost (depth 3)",
-      "feature_set": "event_dual_rank+event_global_shape",
-      "threshold": 0.25237899135628805,
-      "oof_f1": 0.7739065974796145,
-      "oof_ap": 0.8501421152653825,
-      "members": [
-        {
-          "model": "Histogram Boosting (31 leaves)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_global_shape",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (31 leaves) + XGBoost (depth 5)",
-      "feature_set": "event_dual_rank",
-      "threshold": 0.2947418235282508,
-      "oof_f1": 0.7698289269051322,
-      "oof_ap": 0.8530862769605241,
-      "members": [
-        {
-          "model": "Histogram Boosting (31 leaves)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "XGBoost (depth 5)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (31 leaves) + XGBoost (depth 3)",
-      "feature_set": "event_dual_rank+event_global",
-      "threshold": 0.45771293149479064,
-      "oof_f1": 0.7527426160337553,
-      "oof_ap": 0.8278671531171862,
-      "members": [
-        {
-          "model": "Histogram Boosting (31 leaves)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_global",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (31 leaves) + Histogram Boosting (15 leaves, morphology)",
-      "feature_set": "event_dual_rank+morphology_candidates",
-      "threshold": 0.38492768356840146,
-      "oof_f1": 0.8841269841269841,
-      "oof_ap": 0.9473888894625916,
-      "members": [
-        {
-          "model": "Histogram Boosting (31 leaves)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "Histogram Boosting (15 leaves, morphology)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (31 leaves) + XGBoost (depth 5, morphology)",
-      "feature_set": "event_dual_rank+morphology_candidates",
-      "threshold": 0.4132359938631537,
-      "oof_f1": 0.8715890850722312,
-      "oof_ap": 0.9428137580463143,
-      "members": [
-        {
-          "model": "Histogram Boosting (31 leaves)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "XGBoost (depth 5, morphology)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (31 leaves) + Soft morphology conjunction",
-      "feature_set": "event_dual_rank+morphology_candidates",
-      "threshold": 0.3460729984073935,
-      "oof_f1": 0.903177004538578,
-      "oof_ap": 0.9617413799313367,
-      "members": [
-        {
-          "model": "Histogram Boosting (31 leaves)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "Soft morphology conjunction",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (31 leaves) + Soft morphology (data initialization)",
-      "feature_set": "event_dual_rank+morphology_candidates",
-      "threshold": 0.33983495440061046,
-      "oof_f1": 0.9018126888217524,
-      "oof_ap": 0.9616161662343207,
-      "members": [
-        {
-          "model": "Histogram Boosting (31 leaves)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "Soft morphology (data initialization)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "XGBoost (depth 3) + XGBoost (depth 5)",
-      "feature_set": "event_global_shape+event_dual_rank",
-      "threshold": 0.4190158098936081,
-      "oof_f1": 0.7698607698607698,
-      "oof_ap": 0.8477164923034728,
-      "members": [
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_global_shape",
-          "weight": 0.5
-        },
-        {
-          "model": "XGBoost (depth 5)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "XGBoost (depth 3) + Histogram Boosting (15 leaves, morphology)",
-      "feature_set": "event_global_shape+morphology_candidates",
-      "threshold": 0.4817077321969785,
-      "oof_f1": 0.8922056384742952,
-      "oof_ap": 0.9476127878383981,
-      "members": [
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_global_shape",
-          "weight": 0.5
-        },
-        {
-          "model": "Histogram Boosting (15 leaves, morphology)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "XGBoost (depth 3) + XGBoost (depth 5, morphology)",
-      "feature_set": "event_global_shape+morphology_candidates",
-      "threshold": 0.4727684520184994,
-      "oof_f1": 0.8784119106699751,
-      "oof_ap": 0.9447025107007168,
-      "members": [
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_global_shape",
-          "weight": 0.5
-        },
-        {
-          "model": "XGBoost (depth 5, morphology)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "XGBoost (depth 3) + Soft morphology conjunction",
-      "feature_set": "event_global_shape+morphology_candidates",
-      "threshold": 0.39617171181248345,
-      "oof_f1": 0.9142857142857143,
-      "oof_ap": 0.9663117561839982,
-      "members": [
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_global_shape",
-          "weight": 0.5
-        },
-        {
-          "model": "Soft morphology conjunction",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "XGBoost (depth 3) + Soft morphology (data initialization)",
-      "feature_set": "event_global_shape+morphology_candidates",
-      "threshold": 0.39636095762388035,
-      "oof_f1": 0.913312693498452,
-      "oof_ap": 0.9661797131447785,
-      "members": [
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_global_shape",
-          "weight": 0.5
-        },
-        {
-          "model": "Soft morphology (data initialization)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "XGBoost (depth 5) + XGBoost (depth 3)",
-      "feature_set": "event_dual_rank+event_global",
-      "threshold": 0.47870873659849167,
-      "oof_f1": 0.745531914893617,
-      "oof_ap": 0.8309977935582642,
-      "members": [
-        {
-          "model": "XGBoost (depth 5)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_global",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "XGBoost (depth 5) + Histogram Boosting (15 leaves, morphology)",
-      "feature_set": "event_dual_rank+morphology_candidates",
-      "threshold": 0.3904319346808546,
-      "oof_f1": 0.8899521531100479,
-      "oof_ap": 0.9472546413853452,
-      "members": [
-        {
-          "model": "XGBoost (depth 5)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "Histogram Boosting (15 leaves, morphology)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "XGBoost (depth 5) + XGBoost (depth 5, morphology)",
-      "feature_set": "event_dual_rank+morphology_candidates",
-      "threshold": 0.4122255649417639,
-      "oof_f1": 0.8794212218649518,
-      "oof_ap": 0.9439586762996892,
-      "members": [
-        {
-          "model": "XGBoost (depth 5)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "XGBoost (depth 5, morphology)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "XGBoost (depth 5) + Soft morphology conjunction",
-      "feature_set": "event_dual_rank+morphology_candidates",
-      "threshold": 0.38025835809809705,
-      "oof_f1": 0.9083910700538875,
-      "oof_ap": 0.9648696544810984,
-      "members": [
-        {
-          "model": "XGBoost (depth 5)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "Soft morphology conjunction",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "XGBoost (depth 5) + Soft morphology (data initialization)",
-      "feature_set": "event_dual_rank+morphology_candidates",
-      "threshold": 0.35870039645184143,
-      "oof_f1": 0.9077040427154843,
-      "oof_ap": 0.9647924921729695,
-      "members": [
-        {
-          "model": "XGBoost (depth 5)",
-          "feature_set": "event_dual_rank",
-          "weight": 0.5
-        },
-        {
-          "model": "Soft morphology (data initialization)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "XGBoost (depth 3) + Histogram Boosting (15 leaves, morphology)",
-      "feature_set": "event_global+morphology_candidates",
-      "threshold": 0.41558636546247124,
-      "oof_f1": 0.8883495145631067,
-      "oof_ap": 0.9387339735660696,
-      "members": [
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_global",
-          "weight": 0.5
-        },
-        {
-          "model": "Histogram Boosting (15 leaves, morphology)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "XGBoost (depth 3) + XGBoost (depth 5, morphology)",
-      "feature_set": "event_global+morphology_candidates",
-      "threshold": 0.4454125910997391,
-      "oof_f1": 0.8735632183908045,
-      "oof_ap": 0.935135372306847,
-      "members": [
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_global",
-          "weight": 0.5
-        },
-        {
-          "model": "XGBoost (depth 5, morphology)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "XGBoost (depth 3) + Soft morphology conjunction",
-      "feature_set": "event_global+morphology_candidates",
-      "threshold": 0.43217297791914366,
-      "oof_f1": 0.9030732860520094,
-      "oof_ap": 0.9607453269411311,
-      "members": [
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_global",
-          "weight": 0.5
-        },
-        {
-          "model": "Soft morphology conjunction",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "XGBoost (depth 3) + Soft morphology (data initialization)",
-      "feature_set": "event_global+morphology_candidates",
-      "threshold": 0.43760678380523427,
-      "oof_f1": 0.9018987341772152,
-      "oof_ap": 0.9606281513116403,
-      "members": [
-        {
-          "model": "XGBoost (depth 3)",
-          "feature_set": "event_global",
-          "weight": 0.5
-        },
-        {
-          "model": "Soft morphology (data initialization)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (15 leaves, morphology) + XGBoost (depth 5, morphology)",
-      "feature_set": "morphology_candidates",
-      "threshold": 0.5971058798182778,
-      "oof_f1": 0.8973509933774834,
-      "oof_ap": 0.9514911168792356,
-      "members": [
-        {
-          "model": "Histogram Boosting (15 leaves, morphology)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        },
-        {
-          "model": "XGBoost (depth 5, morphology)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (15 leaves, morphology) + Soft morphology conjunction",
-      "feature_set": "morphology_candidates",
-      "threshold": 0.3642482639269959,
-      "oof_f1": 0.9298660362490149,
-      "oof_ap": 0.9757906936546995,
-      "members": [
-        {
-          "model": "Histogram Boosting (15 leaves, morphology)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        },
-        {
-          "model": "Soft morphology conjunction",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Histogram Boosting (15 leaves, morphology) + Soft morphology (data initialization)",
-      "feature_set": "morphology_candidates",
-      "threshold": 0.339530727985187,
-      "oof_f1": 0.9289617486338797,
-      "oof_ap": 0.9757813991313926,
-      "members": [
-        {
-          "model": "Histogram Boosting (15 leaves, morphology)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        },
-        {
-          "model": "Soft morphology (data initialization)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "XGBoost (depth 5, morphology) + Soft morphology conjunction",
-      "feature_set": "morphology_candidates",
-      "threshold": 0.3793117587526247,
-      "oof_f1": 0.9262166405023549,
-      "oof_ap": 0.9749634266433815,
-      "members": [
-        {
-          "model": "XGBoost (depth 5, morphology)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        },
-        {
-          "model": "Soft morphology conjunction",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "XGBoost (depth 5, morphology) + Soft morphology (data initialization)",
-      "feature_set": "morphology_candidates",
-      "threshold": 0.4608712238967325,
-      "oof_f1": 0.9260450160771704,
-      "oof_ap": 0.9749266509951747,
-      "members": [
-        {
-          "model": "XGBoost (depth 5, morphology)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        },
-        {
-          "model": "Soft morphology (data initialization)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
-    },
-    {
-      "model": "Soft morphology conjunction + Soft morphology (data initialization)",
-      "feature_set": "morphology_candidates",
-      "threshold": 0.5407272129894933,
-      "oof_f1": 0.9391304347826087,
-      "oof_ap": 0.9773963440938648,
-      "members": [
-        {
-          "model": "Soft morphology conjunction",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        },
-        {
-          "model": "Soft morphology (data initialization)",
-          "feature_set": "morphology_candidates",
-          "weight": 0.5
-        }
-      ]
+      "model": "Random Forest",
+      "feature_set": "oriented_morphology_72",
+      "params": {
+        "n_estimators": 600,
+        "max_depth": 16,
+        "min_samples_leaf": 1,
+        "max_features": 0.75,
+        "class_weight": "balanced"
+      },
+      "threshold": 0.7783333333333333,
+      "oof_f1": 0.91,
+      "oof_ap": 0.9466250668969778
     }
   ],
   "members": [
     {
-      "model": "Soft morphology conjunction",
-      "feature_set": "morphology_candidates"
+      "model": "Random Forest",
+      "feature_set": "oriented_morphology_72"
     }
   ]
 }

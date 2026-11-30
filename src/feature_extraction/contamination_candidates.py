@@ -150,3 +150,25 @@ def candidate_array(frame):
     return frame.loc[:, list(MORPHOLOGY_COLUMNS)].to_numpy(float).reshape(
         len(frame), N_RANKED + N_HEIGHT, len(CANDIDATE_FIELDS) + 1
     )
+
+
+EVIDENCE_FIELDS = ('depth', 'snr', 'duration', 'mirror', 'shift', 'distant_mirror',
+                   'recurrence', 'edge', 'neighbors')
+
+
+def oriented_candidate_inputs(candidates):
+    """Deterministic, label-independent orientation of nine candidate measurements."""
+    idx = {name: i for i, name in enumerate(CANDIDATE_FIELDS)}
+    def q(name):
+        return candidates[:, :, idx[name]]
+    # Scale and orient evidence; these scales are not hard acceptance thresholds.
+    z = np.stack([
+        q('height') / 40., np.log1p(np.maximum(q('snr'), 0.)) / 3.,
+        -q('duration') / 20.,
+        -np.maximum(q('neighbor_mirror'), q('reference_mirror')) / .5,
+        -q('signed_shift') / .7, -q('distant_mirror') / .6,
+        np.minimum(q('recurrence_error'), 10.) / 3.,
+        np.minimum(q('edge_distance'), 5.) / 4., q('neighbor_valid') / 2.,
+    ], axis=-1)
+    mask = np.isfinite(z).all(axis=-1)
+    return np.nan_to_num(z, nan=0., posinf=20., neginf=-20.).clip(-20., 20.), mask

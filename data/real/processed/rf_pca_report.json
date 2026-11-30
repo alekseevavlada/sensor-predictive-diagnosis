@@ -1,0 +1,112 @@
+{
+  "PCA всех 72 входов RF": {
+    "features": [
+      "rf_quality_1_depth",
+      "rf_quality_1_snr",
+      "rf_quality_1_duration",
+      "rf_quality_1_mirror",
+      "rf_quality_1_shift",
+      "rf_quality_1_distant_mirror",
+      "rf_quality_1_recurrence",
+      "rf_quality_1_edge",
+      "rf_quality_1_neighbors",
+      "rf_quality_2_depth",
+      "rf_quality_2_snr",
+      "rf_quality_2_duration",
+      "rf_quality_2_mirror",
+      "rf_quality_2_shift",
+      "rf_quality_2_distant_mirror",
+      "rf_quality_2_recurrence",
+      "rf_quality_2_edge",
+      "rf_quality_2_neighbors",
+      "rf_quality_3_depth",
+      "rf_quality_3_snr",
+      "rf_quality_3_duration",
+      "rf_quality_3_mirror",
+      "rf_quality_3_shift",
+      "rf_quality_3_distant_mirror",
+      "rf_quality_3_recurrence",
+      "rf_quality_3_edge",
+      "rf_quality_3_neighbors",
+      "rf_quality_4_depth",
+      "rf_quality_4_snr",
+      "rf_quality_4_duration",
+      "rf_quality_4_mirror",
+      "rf_quality_4_shift",
+      "rf_quality_4_distant_mirror",
+      "rf_quality_4_recurrence",
+      "rf_quality_4_edge",
+      "rf_quality_4_neighbors",
+      "rf_quality_5_depth",
+      "rf_quality_5_snr",
+      "rf_quality_5_duration",
+      "rf_quality_5_mirror",
+      "rf_quality_5_shift",
+      "rf_quality_5_distant_mirror",
+      "rf_quality_5_recurrence",
+      "rf_quality_5_edge",
+      "rf_quality_5_neighbors",
+      "rf_height_1_depth",
+      "rf_height_1_snr",
+      "rf_height_1_duration",
+      "rf_height_1_mirror",
+      "rf_height_1_shift",
+      "rf_height_1_distant_mirror",
+      "rf_height_1_recurrence",
+      "rf_height_1_edge",
+      "rf_height_1_neighbors",
+      "rf_height_2_depth",
+      "rf_height_2_snr",
+      "rf_height_2_duration",
+      "rf_height_2_mirror",
+      "rf_height_2_shift",
+      "rf_height_2_distant_mirror",
+      "rf_height_2_recurrence",
+      "rf_height_2_edge",
+      "rf_height_2_neighbors",
+      "rf_height_3_depth",
+      "rf_height_3_snr",
+      "rf_height_3_duration",
+      "rf_height_3_mirror",
+      "rf_height_3_shift",
+      "rf_height_3_distant_mirror",
+      "rf_height_3_recurrence",
+      "rf_height_3_edge",
+      "rf_height_3_neighbors"
+    ],
+    "explained_variance_ratio": [
+      0.18497304618358612,
+      0.10370565950870514
+    ],
+    "silhouette": 0.04338235780596733
+  },
+  "PCA 8 признаков, отобранных на train": {
+    "features": [
+      "rf_quality_1_snr",
+      "rf_quality_2_snr",
+      "rf_height_1_snr",
+      "rf_height_2_snr",
+      "rf_quality_3_snr",
+      "rf_quality_1_duration",
+      "rf_height_1_distant_mirror",
+      "rf_height_3_snr"
+    ],
+    "explained_variance_ratio": [
+      0.5951883792877197,
+      0.1331309974193573
+    ],
+    "silhouette": 0.10355856269598007
+  },
+  "Диагностическая PCA (3 quality-признака, не входы RF)": {
+    "features": [
+      "morph_quality_1_quality",
+      "morph_quality_2_quality",
+      "morph_height_1_quality"
+    ],
+    "explained_variance_ratio": [
+      0.932097445515236,
+      0.055481793140332705
+    ],
+    "silhouette": 0.5118742407481758
+  }
+}

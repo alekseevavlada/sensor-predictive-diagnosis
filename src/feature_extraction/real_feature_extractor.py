@@ -1,4 +1,5 @@
 # src/feature_extraction/real_feature_extractor.py
+# python -m src.feature_extraction.real_feature_extractor   
 import os
 import zipfile
 import re
