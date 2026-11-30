@@ -38,10 +38,15 @@ data:
         dc_offset_cos: [0.05, 0.2]       
     
   real:
-    raw_dir: data/real/raw
-    processed_dir: data/real/processed
-    features_file: real_features_auto_labeled.csv
-    file_pattern: null  
+    auto_label:
+      amplitude_loss_sum_adc: 100
+      amplitude_loss_component_adc: 50
+      reference_amplitude_adc: {1: 800.25, 3: 692.5, 4: 397.5, 5: 528.5, 7: 569.5, 9: 553.0}
+      contamination_min_depth_adc: 80
+      contamination_max_periods: 20
+      contamination_symmetry_gap_periods: 4
+      noise_snr_db: 15.0
+      phase_deviation_deg: 5.0
 
 
 signal:

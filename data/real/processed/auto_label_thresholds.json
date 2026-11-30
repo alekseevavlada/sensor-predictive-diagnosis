@@ -1,7 +1,17 @@
 {
-  "thd_high": 10.0,
-  "rms_low": 0.25,
-  "phase_deviation": 15.0,
-  "ellipticity_low": 0.75,
-  "noise_indicator": 9.722923492125128
+  "amplitude_loss_sum_adc": 100,
+  "amplitude_loss_component_adc": 50,
+  "contamination_min_depth_adc": 80,
+  "contamination_max_periods": 20,
+  "contamination_symmetry_gap_periods": 4,
+  "noise_snr_db": 15.0,
+  "phase_deviation_deg": 5.0,
+  "reference_amplitude_adc": {
+    "1": 800.25,
+    "3": 692.5,
+    "4": 397.5,
+    "5": 528.5,
+    "7": 569.5,
+    "9": 553.0
+  }
 }
