@@ -16,6 +16,7 @@ from sklearn.preprocessing import StandardScaler
 from typing import Dict, Iterator, List, Optional, Tuple
 from dataclasses import dataclass
 from pathlib import Path
+from itertools import combinations
 import logging
 import yaml
 import json
@@ -585,14 +586,106 @@ class RealFeatureExtractor:
         })
         return features
 
+    @staticmethod
+    def extract_event_features(depth: np.ndarray) -> Dict[str, float]:
+        """Continuous candidate descriptors before rule-based event acceptance.
+
+        Measure the individual peak, its neighborhood, repeated peaks, and
+        opposite-polarity events. No auto-label decision or dip score is used.
+        """
+        observed = np.nan_to_num(depth, nan=0.0)
+        positive = np.maximum(observed, 0.0)
+        eps = 1e-8
+        candidates = []
+        peaks = [find_peaks(t, height=0, prominence=5, width=(None, None)) for t in observed]
+        for side, (positions, props) in enumerate(peaks):
+            other_pos, other_props = peaks[1 - side]
+            for i, p in enumerate(positions):
+                h = float(props['peak_heights'][i])
+                if h <= 0:
+                    continue
+                width = float(props['widths'][i])
+                prom = float(props['prominences'][i])
+                # A local excursion to 40% of peak height; no label threshold.
+                t = positive[side]
+                mask = t >= 0.4 * h
+                left = right = int(p)
+                while left > 0 and mask[left - 1]:
+                    left -= 1
+                while right + 1 < len(t) and mask[right + 1]:
+                    right += 1
+                duration = right - left + 1
+                area = float(t[left:right+1].sum())
+                l, r = max(0, left - 12), min(len(t), right + 13)
+                local_mirror = float(positive[1-side, l:r].max()) / (h + eps)
+                signed_mirror = float(np.median(observed[1-side, left:right+1])) / (h + eps)
+                distant_mirror = 0.0
+                if len(other_pos):
+                    widths = other_props['widths']
+                    similarity = np.minimum(width / np.maximum(widths, eps), widths / max(width, eps))
+                    distant_mirror = float(np.max(other_props['peak_heights'] * similarity)) / (h + eps)
+                # Repeat similarity at the other peaks on this polarity.
+                offsets = positions - p
+                heights = props['peak_heights']
+                widths = props['widths']
+                similarity = np.minimum(heights / h, h / np.maximum(heights, eps))
+                similarity *= np.minimum(widths / max(width, eps), width / np.maximum(widths, eps))
+                similarity[i] = 0.
+                repeat_max = float(similarity.max()) if len(similarity) else 0.
+                repeat_count = float((similarity >= .35).sum())
+                regularity = 0.
+                other = np.flatnonzero((np.abs(offsets) >= 2) & (similarity >= .2))
+                for j in other:
+                    equal_lag = (np.abs(offsets - 2 * offsets[j]) <= 1) | (np.abs(offsets + offsets[j]) <= 1)
+                    equal_lag[i] = False
+                    equal_lag[j] = False
+                    if equal_lag.any():
+                        regularity = max(regularity, float(min(similarity[j], similarity[equal_lag].max())))
+                # Independent robust background scatter.
+                noise = max(1., 1.4826 * np.median(np.abs(t - np.median(t))))
+                snr = h / noise
+                edge = float(min(left, len(t)-1-right))
+                # Soft scores do not reject events or reuse the physical label threshold.
+                score = h / (1+local_mirror) / (1+distant_mirror) / (1+2*regularity)
+                score *= 1 / (1 + (duration / 22)**4)
+                score *= min(1., snr / 8)
+                score *= min(1., (edge+1)/3)
+                score *= 1 / (1+max(0., -signed_mirror))
+                candidates.append((score, h, {
+                    'height':h, 'prominence':prom, 'width':width, 'duration':duration,
+                    'area':area, 'local_mirror':local_mirror, 'signed_mirror':signed_mirror,
+                    'distant_mirror':distant_mirror, 'repeat_max':repeat_max,
+                    'repeat_count':repeat_count, 'regularity':regularity,
+                    'snr':snr, 'edge':edge, 'score':score,
+                    'shape_ratio':area/(h*max(duration,1)), 'position':p/max(1,len(t)-1),
+                }))
+        names = ('height','prominence','width','duration','area','local_mirror',
+                 'signed_mirror','distant_mirror','repeat_max','repeat_count','regularity',
+                 'snr','edge','score','shape_ratio','position')
+        result = {'env_event_count': float(len(candidates))}
+        # Select by peak height and by soft morphology, not by accepted label events.
+        ranked = sorted(candidates, key=lambda c: (c[0], c[1]), reverse=True)
+        by_height = sorted(candidates, key=lambda c: c[1], reverse=True)
+        for rank, candidate in [('best',ranked[0] if ranked else None),
+                                ('second',ranked[1] if len(ranked)>1 else None),
+                                ('largest',by_height[0] if by_height else None)]:
+            for name in names:
+                result[f'env_event_{rank}_{name}'] = candidate[2][name] if candidate else 0.
+        return result
+
     def extract_period_features(self, signal: np.ndarray) -> Dict[str, float]:
-        """Измеряет полуразмах и локальные просадки в отсчётах АЦП."""
+        """Измеряет полуразмах, локальные просадки и форму огибающей."""
+        features, _ = self._extract_period_features_with_trace(signal)
+        return features
+
+    def _extract_period_features_with_trace(self, signal: np.ndarray):
+        """Возвращает признаки и временной ряд глубины для межканального анализа."""
         empty = {
             'amplitude_adc': np.nan, 'lower_envelope_adc': np.nan, 'upper_envelope_adc': np.nan,
             'dip_depth_adc': np.nan, 'dip_periods': np.nan,
         }
         if len(signal) < max(22, self.config.fs / self.config.f_sig * 10):
-            return empty
+            return empty, None
 
         # Фильтр применяется только для границ циклов. Экстремумы берём из исходного АЦП
         carrier = sosfiltfilt(self._cycle_filter, signal)
@@ -601,7 +694,7 @@ class RealFeatureExtractor:
         low, high = self._cycle_band
         valid = (widths >= 0.8 * self.config.fs / high) & (widths <= 1.15 * self.config.fs / low)
         if len(widths) < 10 or valid.mean() < 0.85:
-            return empty
+            return empty, None
 
         upper = np.maximum.reduceat(signal, crossings)[:-1].astype(float)
         lower = np.minimum.reduceat(signal, crossings)[:-1].astype(float)
@@ -679,12 +772,69 @@ class RealFeatureExtractor:
                     best_depth = peak_depth
                     best_duration = duration
 
-        return {
+        features = {
             'amplitude_adc': amplitude,
             'lower_envelope_adc': float(np.median(lower[valid])),
             'upper_envelope_adc': float(np.median(upper[valid])),
             'dip_depth_adc': best_depth, 'dip_periods': best_duration,
             **self.extract_envelope_features(depth),
+        }
+
+        # The shape measurements do not use the rule-filtered dip_depth_adc,
+        # dip_periods, or class label.
+        positive = np.maximum(np.nan_to_num(depth, nan=0.0), 0.0)
+        peak = positive.max(axis=1)
+        side = int(np.argmax(peak))
+        d = positive[side]
+        p = int(np.argmax(d))
+        height = features['env_candidate_height']
+        width = features['env_candidate_width']
+        scale = max(1.0, 1.4826 * mad[side])
+        mask = d >= max(1.0, 0.4 * d[p])
+        left = right = p
+        if d[p] > 0:
+            while left > 0 and mask[left - 1]:
+                left -= 1
+            while right + 1 < len(d) and mask[right + 1]:
+                right += 1
+        down, up = p - left, right - p
+        features.update({
+            'env_new_asymmetry': (peak[side] - peak[1 - side]) / (peak.sum() + 1e-8),
+            'env_new_mirror_ratio': features['env_candidate_nearby_mirror'] / (height + 1),
+            'env_new_distant_ratio': features['env_candidate_distant_mirror'] / (height + 1),
+            'env_new_candidate_area': height * width,
+            'env_new_peak_to_p98': peak[side] / (features['env_p98'] + 1),
+            'env_new_local_snr': d[p] / scale,
+            'env_new_area': float(d[left:right + 1].sum()) if d[p] else 0.0,
+            'env_new_fall_rate': d[p] / max(1, down),
+            'env_new_recovery_rate': d[p] / max(1, up),
+            'env_new_time_ratio': (down + 1) / (up + 1),
+            'env_new_width': right - left + 1 if d[p] else 0,
+            'env_new_valid_fraction': valid.mean(),
+            **{f'env_new_p{q}': np.percentile(d, q) for q in (90, 95, 99)},
+        })
+        features.update(self.extract_event_features(depth))
+        trace = (crossings[:-1][valid], positive[:, valid].max(axis=0), int(crossings[p]))
+        return features, trace
+
+    def _cross_channel_features(self, traces) -> Dict[str, float]:
+        """Compare envelopes on a common sample grid (shared acquisition origin)."""
+        traces = [t for t in traces if t is not None and len(t[0]) >= 3]
+        corrs, shifts = [], []
+        for a, b in combinations(traces, 2):
+            lo, hi = max(a[0][0], b[0][0]), min(a[0][-1], b[0][-1])
+            if hi <= lo:
+                continue
+            grid = np.linspace(lo, hi, min(256, len(a[0]), len(b[0])))
+            x, y = np.interp(grid, a[0], a[1]), np.interp(grid, b[0], b[1])
+            if x.std() > 1e-8 and y.std() > 1e-8:
+                corrs.append(np.corrcoef(x, y)[0, 1])
+            shifts.append(abs(a[2] - b[2]) / self.config.fs)
+        return {
+            'cross_new_corr_max': max(corrs, default=np.nan),
+            'cross_new_corr_mean': np.mean(corrs) if corrs else np.nan,
+            'cross_new_lag_min_sec': min(shifts, default=np.nan),
+            'cross_new_lag_median_sec': np.median(shifts) if shifts else np.nan,
         }
 
     def extract_elliptical_features(self, sin_signal: np.ndarray, cos_signal: np.ndarray, prefix: str = '') -> Dict[str, float]:
@@ -817,8 +967,10 @@ class RealFeatureExtractor:
                 features.update(metadata)
 
                 component_dips = []
+                traces = []
                 for channel, raw_signal in signals.items():
-                    period_features = self.extract_period_features(raw_signal)
+                    period_features, trace = self._extract_period_features_with_trace(raw_signal)
+                    traces.append(trace)
                     features.update({f'ch{channel}_{name}': value for name, value in period_features.items()})
                     amplitude = period_features['amplitude_adc']
                     if channel not in self.SUM_CHANNELS and np.isfinite(amplitude) and amplitude > 0:
@@ -830,6 +982,13 @@ class RealFeatureExtractor:
                 features['comp_max_deviation_duration_periods'] = duration
                 features.update({'rotation_direction': direction, 'sin_channel': f"{sum_channel.name}_w1",
                                  'cos_channel': f"{sum_channel.name}_w2", 'signal_length': len(sin_signal)})
+                for channel in self.DIAGNOSTIC_CHANNELS:
+                    reference = self.label_thresholds['reference_amplitude_adc'][channel]
+                    for key in ('peak', 'candidate_score', 'candidate_height', 'new_area'):
+                        name = f'ch{channel}_env_{key}'
+                        if name in features:
+                            features[f'ch{channel}_env_norm_{key}'] = features[name] / reference
+                features.update(self._cross_channel_features(traces))
                 results.append(features)
             except Exception as e:
                 logger.error(f"Ошибка в эпизоде {ep_data['episode']}, части {ep_data['part']}: {e}")
