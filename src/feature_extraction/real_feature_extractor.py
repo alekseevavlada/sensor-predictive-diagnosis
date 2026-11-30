@@ -16,6 +16,8 @@ from sklearn.preprocessing import StandardScaler
 from typing import Dict, Iterator, List, Optional, Tuple
 from dataclasses import dataclass
 from datetime import datetime, timezone
+
+from src.feature_extraction.contamination_candidates import cycle_morphology, summarize_candidates
 from pathlib import Path
 from itertools import combinations
 import logging
@@ -254,7 +256,7 @@ class RotationDirectionDetector:
         return sin_signal, cos_signal
 
 
-REAL_FEATURE_SCHEMA_VERSION = 3
+REAL_FEATURE_SCHEMA_VERSION = 4
 
 
 class RealFeatureExtractor:
@@ -1008,6 +1010,11 @@ class RealFeatureExtractor:
                         if name in features:
                             features[f'ch{channel}_env_norm_{key}'] = features[name] / reference
                 features.update(self._cross_channel_features(traces))
+                # The candidate measurements are independent of accepted dip scores and
+                # of the configured physical label thresholds.
+                features.update(summarize_candidates({
+                    channel: cycle_morphology(signal, self) for channel, signal in signals.items()
+                }))
                 results.append(features)
             except Exception as e:
                 logger.error(f"Ошибка в эпизоде {ep_data['episode']}, части {ep_data['part']}: {e}")
