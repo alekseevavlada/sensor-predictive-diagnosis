@@ -1,11 +1,11 @@
 {
   "class_counts": {
-    "0": 4374,
-    "1": 492,
-    "2": 6,
+    "0": 3997,
+    "1": 869,
+    "2": 3,
     "3": 1,
     "4": 0,
-    "5": 0,
+    "5": 3,
     "6": 0,
     "7": 0,
     "8": 0,
@@ -125,20 +125,20 @@
     }
   ],
   "defect_counts": {
-    "contamination": 492,
+    "contamination": 872,
     "amplitude_loss": 6,
     "noise": 1,
     "phase_imbalance": 0
   },
   "cooccurrence_counts": {
     "contamination": {
-      "contamination": 492,
-      "amplitude_loss": 0,
+      "contamination": 872,
+      "amplitude_loss": 3,
       "noise": 0,
       "phase_imbalance": 0
     },
     "amplitude_loss": {
-      "contamination": 0,
+      "contamination": 3,
       "amplitude_loss": 6,
       "noise": 0,
       "phase_imbalance": 0
@@ -160,7 +160,7 @@
     "contamination_min_depth_adc": {
       "min": 0.0,
       "median": 0.0,
-      "p99": 112.63999999999987,
+      "p99": 121.27999999999975,
       "max": 377.0
     },
     "amplitude_loss_sum_adc": {
@@ -191,63 +191,63 @@
   "sensitivity_on_extracted_features": {
     "contamination_min_depth_adc": [
       {
-        "threshold": 30,
+        "threshold": 25,
         "defect_counts": {
-          "contamination": 776,
+          "contamination": 1163,
           "amplitude_loss": 6,
           "noise": 1,
           "phase_imbalance": 0
         },
-        "combined_rows": 0
+        "combined_rows": 4
       },
       {
-        "threshold": 50,
+        "threshold": 45,
         "defect_counts": {
-          "contamination": 358,
+          "contamination": 572,
           "amplitude_loss": 6,
           "noise": 1,
           "phase_imbalance": 0
         },
-        "combined_rows": 0
+        "combined_rows": 3
       }
     ],
     "amplitude_loss_sum_adc": [
       {
         "threshold": 75,
         "defect_counts": {
-          "contamination": 492,
+          "contamination": 872,
           "amplitude_loss": 6,
           "noise": 1,
           "phase_imbalance": 0
         },
-        "combined_rows": 0
+        "combined_rows": 3
       },
       {
         "threshold": 125,
         "defect_counts": {
-          "contamination": 492,
+          "contamination": 872,
           "amplitude_loss": 6,
           "noise": 1,
           "phase_imbalance": 0
         },
-        "combined_rows": 0
+        "combined_rows": 3
       }
     ],
     "amplitude_loss_component_adc": [
       {
         "threshold": 40,
         "defect_counts": {
-          "contamination": 492,
+          "contamination": 872,
           "amplitude_loss": 131,
           "noise": 1,
           "phase_imbalance": 0
         },
-        "combined_rows": 18
+        "combined_rows": 28
       },
       {
         "threshold": 60,
         "defect_counts": {
-          "contamination": 492,
+          "contamination": 872,
           "amplitude_loss": 0,
           "noise": 1,
           "phase_imbalance": 0
@@ -259,44 +259,44 @@
       {
         "threshold": 12.0,
         "defect_counts": {
-          "contamination": 492,
+          "contamination": 872,
           "amplitude_loss": 6,
           "noise": 0,
           "phase_imbalance": 0
         },
-        "combined_rows": 0
+        "combined_rows": 3
       },
       {
         "threshold": 18.0,
         "defect_counts": {
-          "contamination": 492,
+          "contamination": 872,
           "amplitude_loss": 6,
           "noise": 18,
           "phase_imbalance": 0
         },
-        "combined_rows": 0
+        "combined_rows": 4
       }
     ],
     "phase_deviation_deg": [
       {
         "threshold": 3.0,
         "defect_counts": {
-          "contamination": 492,
+          "contamination": 872,
           "amplitude_loss": 6,
           "noise": 1,
           "phase_imbalance": 1
         },
-        "combined_rows": 0
+        "combined_rows": 3
       },
       {
         "threshold": 7.0,
         "defect_counts": {
-          "contamination": 492,
+          "contamination": 872,
           "amplitude_loss": 6,
           "noise": 1,
           "phase_imbalance": 0
         },
-        "combined_rows": 0
+        "combined_rows": 3
       }
     ]
   }

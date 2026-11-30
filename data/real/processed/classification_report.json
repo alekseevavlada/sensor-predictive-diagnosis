@@ -1,5 +1,26 @@
 {
-  "target": "Contamination auto-label",
+  "target": "Contamination auto-label (not independent expert labels)",
+  "auto_label_thresholds": {
+    "amplitude_loss_sum_adc": 100,
+    "amplitude_loss_component_adc": 50,
+    "reference_amplitude_adc": {
+      "1": 800.25,
+      "3": 692.5,
+      "4": 397.5,
+      "5": 528.5,
+      "7": 569.5,
+      "9": 553.0
+    },
+    "adc_outlier_span_fraction": 0.95,
+    "contamination_min_depth_adc": 35,
+    "contamination_max_periods": 20,
+    "contamination_symmetry_gap_periods": 12,
+    "contamination_symmetry_ratio": 0.4,
+    "contamination_distant_mirror_ratio": 0.5,
+    "noise_snr_db": 15.0,
+    "phase_deviation_deg": 5.0
+  },
+  "feature_schema_version": 3,
   "test_archives": [
     "truedata_180826.zip",
     "truedata_200826.zip",
@@ -7,142 +28,435 @@
     "truedata_270826.zip"
   ],
   "archive_cv_folds": 5,
-  "model": "Histogram Boosting (15 leaves)",
-  "feature_set": "envelopes_and_classical",
-  "oof_f1": 0.7050183598531212,
-  "probability_threshold": 0.11741308567548436,
-  "holdout_f1": 0.7929824561403509,
-  "holdout_f1_at_0_5": 0.7102803738317757,
-  "holdout_precision": 0.6975308641975309,
-  "holdout_recall": 0.9186991869918699,
-  "holdout_average_precision": 0.8385274337991832,
+  "model": "XGBoost (depth 3) + Histogram Boosting (15 leaves)",
+  "feature_set": "event_dual_rank",
+  "oof_f1": 0.7846385542168676,
+  "probability_threshold": 0.29738958977626084,
+  "holdout_f1": 0.7870182555780934,
+  "holdout_f1_at_0_5": 0.7775280898876404,
+  "holdout_precision": 0.7211895910780669,
+  "holdout_recall": 0.8660714285714286,
+  "holdout_average_precision": 0.8746798232608232,
   "holdout_confusion_matrix": [
     [
-      1058,
-      49
+      931,
+      75
     ],
     [
-      10,
-      113
+      30,
+      194
     ]
   ],
+  "sensitive_mode": {
+    "requested_oof_recall": 0.95,
+    "threshold": 0.04737688275638578,
+    "oof_f1": 0.6459758022093635,
+    "oof_recall": 0.951937984496124,
+    "holdout_f1": 0.6884735202492211,
+    "holdout_precision": 0.5287081339712919,
+    "holdout_recall": 0.9866071428571429,
+    "holdout_confusion_matrix": [
+      [
+        809,
+        197
+      ],
+      [
+        3,
+        221
+      ]
+    ]
+  },
   "holdout_support": {
-    "Ideal": 1107,
-    "Contamination": 123
+    "Ideal": 1006,
+    "Contamination": 224
   },
   "baseline_holdout_f1_at_0_5": {
-    "Random Forest": 0.17956656346749225,
-    "SVC": 0.18811881188118812,
-    "XGBoost": 0.016129032258064516
+    "Random Forest": 0.3306581059390048,
+    "SVC": 0.30904522613065327,
+    "XGBoost": 0.15547703180212014
   },
   "training_trials": [
     {
-      "model": "Logistic Regression (C=0.1)",
-      "feature_set": "envelopes",
-      "threshold": 0.5248826417620815,
-      "oof_f1": 0.45000000000000007
+      "model": "Histogram Boosting (15 leaves)",
+      "feature_set": "event_global_shape",
+      "threshold": 0.2993461926505045,
+      "oof_f1": 0.7636932707355244,
+      "oof_ap": 0.8421410429059163
     },
     {
-      "model": "Logistic Regression (C=0.1)",
-      "feature_set": "envelopes_and_classical",
-      "threshold": 0.6339343308887471,
-      "oof_f1": 0.4363256784968685
-    },
-    {
-      "model": "Logistic Regression (C=0.1)",
-      "feature_set": "envelopes_and_pair_maxima",
-      "threshold": 0.6772446661421964,
-      "oof_f1": 0.46741573033707867
-    },
-    {
-      "model": "Logistic Regression (C=1)",
-      "feature_set": "envelopes",
-      "threshold": 0.36227013761654614,
-      "oof_f1": 0.4279398762157383
-    },
-    {
-      "model": "Logistic Regression (C=1)",
-      "feature_set": "envelopes_and_classical",
-      "threshold": 0.7673617334810416,
-      "oof_f1": 0.43697478991596644
-    },
-    {
-      "model": "Logistic Regression (C=1)",
-      "feature_set": "envelopes_and_pair_maxima",
-      "threshold": 0.6592609151559756,
-      "oof_f1": 0.434589800443459
+      "model": "XGBoost (depth 3)",
+      "feature_set": "event_dual_rank",
+      "threshold": 0.3508663475513458,
+      "oof_f1": 0.7739984882842025,
+      "oof_ap": 0.8488535022345614
     },
     {
       "model": "Histogram Boosting (15 leaves)",
-      "feature_set": "envelopes",
-      "threshold": 0.09092107241072414,
-      "oof_f1": 0.6907817969661612
+      "feature_set": "event_dual_rank",
+      "threshold": 0.3689735418877998,
+      "oof_f1": 0.7812752219531881,
+      "oof_ap": 0.8616303787341121
+    },
+    {
+      "model": "Histogram Boosting (31 leaves)",
+      "feature_set": "event_dual_rank",
+      "threshold": 0.23854033511637904,
+      "oof_f1": 0.7720644666155028,
+      "oof_ap": 0.850822106523055
+    },
+    {
+      "model": "XGBoost (depth 3)",
+      "feature_set": "event_global_shape",
+      "threshold": 0.296527624130249,
+      "oof_f1": 0.762871646120377,
+      "oof_ap": 0.8337110879072458
+    },
+    {
+      "model": "XGBoost (depth 5)",
+      "feature_set": "event_dual_rank",
+      "threshold": 0.3496464788913727,
+      "oof_f1": 0.7671665351223362,
+      "oof_ap": 0.8495256134778555
+    },
+    {
+      "model": "XGBoost (depth 3)",
+      "feature_set": "event_global",
+      "threshold": 0.36816030740737915,
+      "oof_f1": 0.7072072072072072,
+      "oof_ap": 0.7684605568556947
+    },
+    {
+      "model": "Histogram Boosting (15 leaves) + XGBoost (depth 3)",
+      "feature_set": "event_global_shape+event_dual_rank",
+      "threshold": 0.37092073342654985,
+      "oof_f1": 0.7765273311897106,
+      "oof_ap": 0.8522587724859096,
+      "members": [
+        {
+          "model": "Histogram Boosting (15 leaves)",
+          "feature_set": "event_global_shape",
+          "weight": 0.5
+        },
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Histogram Boosting (15 leaves) + Histogram Boosting (31 leaves)",
+      "feature_set": "event_global_shape+event_dual_rank",
+      "threshold": 0.2992515329127414,
+      "oof_f1": 0.7695924764890283,
+      "oof_ap": 0.8522931878316409,
+      "members": [
+        {
+          "model": "Histogram Boosting (15 leaves)",
+          "feature_set": "event_global_shape",
+          "weight": 0.5
+        },
+        {
+          "model": "Histogram Boosting (31 leaves)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Histogram Boosting (15 leaves) + XGBoost (depth 3)",
+      "feature_set": "event_global_shape",
+      "threshold": 0.34970388037863176,
+      "oof_f1": 0.7660586835844567,
+      "oof_ap": 0.8432241743144192,
+      "members": [
+        {
+          "model": "Histogram Boosting (15 leaves)",
+          "feature_set": "event_global_shape",
+          "weight": 0.5
+        },
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_global_shape",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Histogram Boosting (15 leaves) + XGBoost (depth 5)",
+      "feature_set": "event_global_shape+event_dual_rank",
+      "threshold": 0.3908216249587433,
+      "oof_f1": 0.7668308702791462,
+      "oof_ap": 0.8525236013860626,
+      "members": [
+        {
+          "model": "Histogram Boosting (15 leaves)",
+          "feature_set": "event_global_shape",
+          "weight": 0.5
+        },
+        {
+          "model": "XGBoost (depth 5)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Histogram Boosting (15 leaves) + XGBoost (depth 3)",
+      "feature_set": "event_global_shape+event_global",
+      "threshold": 0.38226841681568213,
+      "oof_f1": 0.7569721115537847,
+      "oof_ap": 0.8265360554075925,
+      "members": [
+        {
+          "model": "Histogram Boosting (15 leaves)",
+          "feature_set": "event_global_shape",
+          "weight": 0.5
+        },
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_global",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "XGBoost (depth 3) + Histogram Boosting (15 leaves)",
+      "feature_set": "event_dual_rank",
+      "threshold": 0.29738958977626084,
+      "oof_f1": 0.7846385542168676,
+      "oof_ap": 0.8591500505472937,
+      "members": [
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "Histogram Boosting (15 leaves)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "XGBoost (depth 3) + Histogram Boosting (31 leaves)",
+      "feature_set": "event_dual_rank",
+      "threshold": 0.2843435513790315,
+      "oof_f1": 0.7771084337349399,
+      "oof_ap": 0.8528474261825365,
+      "members": [
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "Histogram Boosting (31 leaves)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "XGBoost (depth 3) + XGBoost (depth 5)",
+      "feature_set": "event_dual_rank",
+      "threshold": 0.34762072563171387,
+      "oof_f1": 0.7749419953596288,
+      "oof_ap": 0.8515390846543097,
+      "members": [
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "XGBoost (depth 5)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Histogram Boosting (15 leaves) + Histogram Boosting (31 leaves)",
+      "feature_set": "event_dual_rank",
+      "threshold": 0.33100790640674205,
+      "oof_f1": 0.7816455696202532,
+      "oof_ap": 0.859948727629488,
+      "members": [
+        {
+          "model": "Histogram Boosting (15 leaves)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "Histogram Boosting (31 leaves)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Histogram Boosting (15 leaves) + XGBoost (depth 3)",
+      "feature_set": "event_dual_rank+event_global_shape",
+      "threshold": 0.32410392703316415,
+      "oof_f1": 0.7806004618937643,
+      "oof_ap": 0.8570008245506203,
+      "members": [
+        {
+          "model": "Histogram Boosting (15 leaves)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_global_shape",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Histogram Boosting (15 leaves) + XGBoost (depth 5)",
+      "feature_set": "event_dual_rank",
+      "threshold": 0.3555030668740677,
+      "oof_f1": 0.7789305666400639,
+      "oof_ap": 0.8594147932141736,
+      "members": [
+        {
+          "model": "Histogram Boosting (15 leaves)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "XGBoost (depth 5)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Histogram Boosting (15 leaves) + XGBoost (depth 3)",
+      "feature_set": "event_dual_rank+event_global",
+      "threshold": 0.4175469457251435,
+      "oof_f1": 0.7644661776691116,
+      "oof_ap": 0.8391439857964876,
+      "members": [
+        {
+          "model": "Histogram Boosting (15 leaves)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_global",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Histogram Boosting (31 leaves) + XGBoost (depth 3)",
+      "feature_set": "event_dual_rank+event_global_shape",
+      "threshold": 0.25237899135628805,
+      "oof_f1": 0.7739065974796145,
+      "oof_ap": 0.8501421152653825,
+      "members": [
+        {
+          "model": "Histogram Boosting (31 leaves)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_global_shape",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Histogram Boosting (31 leaves) + XGBoost (depth 5)",
+      "feature_set": "event_dual_rank",
+      "threshold": 0.2947418235282508,
+      "oof_f1": 0.7698289269051322,
+      "oof_ap": 0.8530862769605241,
+      "members": [
+        {
+          "model": "Histogram Boosting (31 leaves)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "XGBoost (depth 5)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "Histogram Boosting (31 leaves) + XGBoost (depth 3)",
+      "feature_set": "event_dual_rank+event_global",
+      "threshold": 0.45771293149479064,
+      "oof_f1": 0.7527426160337553,
+      "oof_ap": 0.8278671531171862,
+      "members": [
+        {
+          "model": "Histogram Boosting (31 leaves)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_global",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "XGBoost (depth 3) + XGBoost (depth 5)",
+      "feature_set": "event_global_shape+event_dual_rank",
+      "threshold": 0.4190158098936081,
+      "oof_f1": 0.7698607698607698,
+      "oof_ap": 0.8477164923034728,
+      "members": [
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_global_shape",
+          "weight": 0.5
+        },
+        {
+          "model": "XGBoost (depth 5)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        }
+      ]
+    },
+    {
+      "model": "XGBoost (depth 5) + XGBoost (depth 3)",
+      "feature_set": "event_dual_rank+event_global",
+      "threshold": 0.47870873659849167,
+      "oof_f1": 0.745531914893617,
+      "oof_ap": 0.8309977935582642,
+      "members": [
+        {
+          "model": "XGBoost (depth 5)",
+          "feature_set": "event_dual_rank",
+          "weight": 0.5
+        },
+        {
+          "model": "XGBoost (depth 3)",
+          "feature_set": "event_global",
+          "weight": 0.5
+        }
+      ]
+    }
+  ],
+  "members": [
+    {
+      "model": "XGBoost (depth 3)",
+      "feature_set": "event_dual_rank"
     },
     {
       "model": "Histogram Boosting (15 leaves)",
-      "feature_set": "envelopes_and_classical",
-      "threshold": 0.11741308567548436,
-      "oof_f1": 0.7050183598531212
-    },
-    {
-      "model": "Histogram Boosting (15 leaves)",
-      "feature_set": "envelopes_and_pair_maxima",
-      "threshold": 0.17876304715810779,
-      "oof_f1": 0.6684280052840159
-    },
-    {
-      "model": "Histogram Boosting (31 leaves)",
-      "feature_set": "envelopes",
-      "threshold": 0.1306690941075951,
-      "oof_f1": 0.6880856760374833
-    },
-    {
-      "model": "Histogram Boosting (31 leaves)",
-      "feature_set": "envelopes_and_classical",
-      "threshold": 0.11332498244743035,
-      "oof_f1": 0.695201037613489
-    },
-    {
-      "model": "Histogram Boosting (31 leaves)",
-      "feature_set": "envelopes_and_pair_maxima",
-      "threshold": 0.07867244662290405,
-      "oof_f1": 0.6798029556650246
-    },
-    {
-      "model": "Extra Trees",
-      "feature_set": "envelopes",
-      "threshold": 0.29285168501340825,
-      "oof_f1": 0.5650557620817843
-    },
-    {
-      "model": "Extra Trees",
-      "feature_set": "envelopes_and_classical",
-      "threshold": 0.2701629346661813,
-      "oof_f1": 0.5683709869203329
-    },
-    {
-      "model": "Extra Trees",
-      "feature_set": "envelopes_and_pair_maxima",
-      "threshold": 0.26283056844822295,
-      "oof_f1": 0.5937500000000001
-    },
-    {
-      "model": "XGBoost",
-      "feature_set": "envelopes",
-      "threshold": 0.27629557251930237,
-      "oof_f1": 0.6851851851851852
-    },
-    {
-      "model": "XGBoost",
-      "feature_set": "envelopes_and_classical",
-      "threshold": 0.21018312871456146,
-      "oof_f1": 0.6829865361077112
-    },
-    {
-      "model": "XGBoost",
-      "feature_set": "envelopes_and_pair_maxima",
-      "threshold": 0.24119623005390167,
-      "oof_f1": 0.6641791044776119
+      "feature_set": "event_dual_rank"
     }
   ]
 }
