@@ -16,7 +16,7 @@ venv.bak/
 
 *.csv
 *.npz
-*.zip
+# *.zip
 *.png
 *.h5
 *.tflite
