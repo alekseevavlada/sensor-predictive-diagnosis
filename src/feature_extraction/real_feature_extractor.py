@@ -20,17 +20,15 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class SignalConfig:
-    """Конфигурация считывания бинарных файлов АЦП"""
     fs: int = 200000
     f_sig: int = 2000
-    adc_bits: int = 12        # Данные 12-битные, упакованные в 3 байта
-    adc_max: int = 4095       # Максимальное значение 12-битного АЦП (2^12 - 1)
-    dtype: np.dtype = np.dtype('uint8') # Читаем как байты для ручной распаковки
+    adc_bits: int = 12        
+    adc_max: int = 4095      
+    dtype: np.dtype = np.dtype('uint8') 
     normalize: bool = True
 
 @dataclass
 class ChannelData:
-    """Контейнер для данных канала"""
     name: str
     w1: np.ndarray  
     w2: np.ndarray  
@@ -41,18 +39,14 @@ class ChannelData:
 
     @property
     def raw(self) -> np.ndarray:
-        """Возвращает w1 для обратной совместимости"""
         return self.w1
     
     @property
     def normalized(self) -> np.ndarray:
-        """Возвращает normalized_w1 для обратной совместимости"""
         return self.normalized_w1
 
 
 class RealSignalParser:
-    """Парсер ZIP-архивов с бинарными данными АЦП"""
-
     FILE_PATTERN = re.compile(
         r'ADC_CH(?P<channels>\d+\+\d+)_PART(?P<part>\d+)_EP(?P<episode>\d+)\.bin',
         re.IGNORECASE
@@ -62,18 +56,15 @@ class RealSignalParser:
         self.config = config or SignalConfig()
         
     def discover_archives(self, raw_dir: str) -> List[Path]:
-        """Найти все ZIP-архивы в директории"""
         raw_path = Path(raw_dir)
-        # archives = sorted(raw_path.glob('truedata_*.zip'))
-        archives = sorted(raw_path.glob('truedata_100926.zip'))
+        archives = sorted(raw_path.glob('truedata_*.zip'))
+        # archives = sorted(raw_path.glob('truedata_220926.zip'))
         logger.info(f"Найдено {len(archives)} архивов в {raw_dir}")
         return archives
 
     def parse_filename(self, filename: str) -> Optional[Dict]:
-        """Разобрать имя файла на компоненты (игнорирует путь внутри архива)"""
         basename = os.path.basename(filename)
-        
-        # Используем fullmatch для точного совпадения с именем файла
+
         match = self.FILE_PATTERN.fullmatch(basename)
         if not match:
             return None
@@ -92,12 +83,10 @@ class RealSignalParser:
         }
     
     def read_binary_file(self, zip_path: Path, filename: str) -> Tuple[np.ndarray, np.ndarray]:
-        """Чтение и распаковка 12-битных данных из 3-байтных пакетов"""
         with zipfile.ZipFile(zip_path, 'r') as zf:
             with zf.open(filename) as f:
                 ba = f.read()
-        
-        # Проверка минимальной длины
+
         if len(ba) < 11:
             logger.warning(f"Файл {filename} слишком короткий: {len(ba)} байт")
             return np.array([]), np.array([])
@@ -105,47 +94,46 @@ class RealSignalParser:
         try:
             containsTs = ba[6] == 0 and ba[7] == 0
             offset = 8 if containsTs else 0
+
+            samples_per_period = int(self.config.fs / self.config.f_sig) 
+            target_samples = 2048 * samples_per_period      
+
+            max_available = (len(ba) - offset) // 3
+            n_samples = min(target_samples, max_available)   
+
+            if n_samples < samples_per_period * 10:
+                 logger.warning(f"Файл {filename} содержит менее 10 периодов ({n_samples} сэмплов)")
+                 return np.array([]), np.array([])         
+
             w1 = np.array([ba[x] + ((ba[x + 1] & 0x0F) * 256) 
                         for x in range(offset, len(ba) - 2, 3)], dtype=np.float64)
 
             w2 = np.array([((ba[x + 1] >> 4) + (ba[x + 2] * 16)) 
                         for x in range(offset, len(ba) - 2, 3)], dtype=np.float64)
 
-            plt.clf()
-            plt.plot(w1)
-            plt.plot(w2, 'r')
-            # plt.show()
-
-            # samples_per_period = int(self.config.fs / self.config.f_sig)
-            n_samples = min(len(w1), 2000)
-            if n_samples > 0:
-                w1 = w1[:n_samples]
-                w2 = w2[:n_samples]
-
             basename = os.path.basename(filename)
-  
             is_component_file = not ('CH1+3' in basename or 'CH14+15' in basename)
 
             if 'EP0' in basename and 'PART0' in basename:
-                plt.figure(figsize=(10, 4))
-                plt.plot(w1, linewidth=0.8)
-                plt.plot(w2, 'r', linewidth=0.8)
+                fig, ax = plt.subplots(figsize=(10, 4))
+                ax.plot(w1, linewidth=0.8)
+                ax.plot(w2, 'r', linewidth=0.8)
 
                 title_suffix = "Component Channel" if is_component_file else "Sum/Quadrature Channel"
-                plt.title(f"{title_suffix}: {basename}")
+                ax.set_title(f"{title_suffix}: {basename}")
 
-                plt.xlabel("Samples")
-                plt.ylabel("ADC Value")
-                plt.grid(True, alpha=0.3)
-                plt.tight_layout()
+                ax.set_xlabel("Samples")
+                ax.set_ylabel("ADC Value")
+                ax.grid(True, alpha=0.3)
+                fig.tight_layout()
 
                 save_name = basename.replace(".bin", ".png")
                 if is_component_file:
                     save_name = f"COMP_{save_name}"
                     
                 save_path = f'outputs/debug_{save_name}'
-                plt.savefig(save_path, dpi=150)
-                plt.close()
+                # fig.savefig(save_path, dpi=150)
+                plt.close(fig)
                 logger.info(f"График сохранен в {save_path}")
             
             return w1, w2
@@ -156,18 +144,14 @@ class RealSignalParser:
 
 
     def normalize_adc(self, data: np.ndarray) -> np.ndarray:
-        """Нормализация 12-битного АЦП в диапазон [-1, 1] с корректным удалением DC"""
         if not self.config.normalize or len(data) == 0:
             return data
-        
-        # Сначала центрируем данные, удаляя DC-смещение
+
         data_centered = data - np.mean(data)
-        
-        # Затем масштабируем по теоретической максимальной амплитуде (половина от 4095)
+
         return data_centered / 2047.5
     
     def load_episode(self, zip_path: Path, episode: int, part: int = 0) -> Dict[str, ChannelData]:
-        """Загрузить все каналы для конкретного эпизода и части"""
         channels = {}
         
         with zipfile.ZipFile(zip_path, 'r') as zf:
@@ -178,18 +162,15 @@ class RealSignalParser:
                 
                 if parsed['episode'] != episode or parsed['part'] != part:
                     continue
-                
-                # Читаем оба канала
+
                 w1, w2 = self.read_binary_file(zip_path, filename)
-                
-                # Нормализация
+
                 norm_w1 = self.normalize_adc(w1)
                 norm_w2 = self.normalize_adc(w2)
 
                 norm_w1 = np.real(norm_w1)
                 norm_w2 = np.real(norm_w2)
-                
-                # Очистка от NaN/Inf
+
                 norm_w1 = np.nan_to_num(norm_w1, nan=0.0, posinf=1.0, neginf=-1.0)
                 norm_w2 = np.nan_to_num(norm_w2, nan=0.0, posinf=1.0, neginf=-1.0)
                 
@@ -252,7 +233,6 @@ class RealSignalParser:
         return results
 
     def analyze_archive_structure(self, zip_path: Path) -> Dict:
-        """Анализ структуры архива: какие каналы и эпизоды есть"""
         structure = {
             'total_files': 0,
             'channels_found': set(),
@@ -294,17 +274,11 @@ class RotationDirectionDetector:
 
     @staticmethod
     def detect_direction(sin_signal: np.ndarray, cos_signal: np.ndarray) -> int:
-        """
-        Определить направление вращения.
-        Returns: +1 если cos опережает sin на 90 градусов, -1 если отстает
-        """
-        # Гарантируем вещественный тип float64
         sin_signal = np.real(np.asarray(sin_signal, dtype=np.float64))
         cos_signal = np.real(np.asarray(cos_signal, dtype=np.float64))
 
         analytic_signal = sin_signal + 1j * cos_signal
-        
-        # Извлекаем фазу и вычисляем её изменение
+
         phase = np.unwrap(np.angle(analytic_signal))
         phase_diff = np.diff(phase)
         median_diff = np.median(phase_diff)
@@ -314,7 +288,6 @@ class RotationDirectionDetector:
     @staticmethod
     def correct_direction(sin_signal: np.ndarray, cos_signal: np.ndarray, 
                          target_direction: int = 1) -> Tuple[np.ndarray, np.ndarray]:
-        """Привести сигналы к единому направлению вращения"""
         current_dir = RotationDirectionDetector.detect_direction(sin_signal, cos_signal)
         
         if current_dir != target_direction:
@@ -326,8 +299,6 @@ class RotationDirectionDetector:
 
 
 class RealFeatureExtractor:
-    """Извлечение признаков из реальных сигналов энкодера"""
-    
     def __init__(self, config: SignalConfig = None, feature_config: Dict = None):
         self.config = config or SignalConfig()
         self.feature_config = feature_config or {}
@@ -337,49 +308,116 @@ class RealFeatureExtractor:
     def extract_spectral_features(self, signal: np.ndarray, prefix: str = '') -> Dict[str, float]:
         features = {}
         n = len(signal)
+        if n == 0:
+            return features
 
         dc_level = float(np.mean(signal))
         features[f'{prefix}DC_level'] = dc_level
-        
         signal_ac = signal - dc_level
 
-        fft_vals = fft(signal_ac)
+        window = np.hanning(n)
+        fft_vals = fft(signal_ac * window)
         fft_freqs = fftfreq(n, d=1.0/self.config.fs)
-        fft_magnitude = np.abs(fft_vals) / n
+        
+        window_sum = np.sum(window)
+        fft_magnitude = (2.0 * np.abs(fft_vals)) / window_sum
         
         pos_freqs = fft_freqs[:n//2]
         pos_mag = fft_magnitude[:n//2]
-        
-        # Динамический поиск в диапазоне 1000-5000 Гц
         freq_resolution = self.config.fs / n
-        search_start = max(1, int(1000 / freq_resolution))
-        search_end = min(n // 2, int(5000 / freq_resolution))
+
+        expected_freq = self.config.f_sig
+        min_search_freq = expected_freq * 0.5
+        max_search_freq = expected_freq * 2.0
         
-        fundamental_idx = search_start + np.argmax(pos_mag[search_start:search_end])
+        search_start = max(1, int(min_search_freq / freq_resolution))
+        search_end = min(n // 2, int(max_search_freq / freq_resolution))
         
-        fundamental_freq = pos_freqs[fundamental_idx]
-        fundamental_amp = pos_mag[fundamental_idx]
+        candidate_idx = search_start + np.argmax(pos_mag[search_start:search_end])
+        candidate_freq = pos_freqs[candidate_idx]
+        candidate_amp = pos_mag[candidate_idx]
         
+        # Проверка на субгармоники
+        if candidate_freq > expected_freq * 1.5:
+            for divisor in [2, 3]:
+                sub_freq = candidate_freq / divisor
+                if sub_freq < min_search_freq: continue
+                
+                sub_idx = int(sub_freq / freq_resolution)
+                window_bins = max(1, int(50.0 / freq_resolution))
+                sub_start = max(search_start, sub_idx - window_bins)
+                sub_end = min(search_end, sub_idx + window_bins)
+                
+                if sub_start < sub_end:
+                    sub_peak_idx = sub_start + np.argmax(pos_mag[sub_start:sub_end])
+                    sub_peak_amp = pos_mag[sub_peak_idx]
+                    if sub_peak_amp > candidate_amp * 0.3:
+                        candidate_idx = sub_peak_idx
+                        candidate_freq = sub_freq
+                        candidate_amp = sub_peak_amp
+                        break
+        
+        fundamental_idx = candidate_idx
+        fundamental_freq = float(candidate_freq)
+        fundamental_amp = float(candidate_amp)
+
+        features[f'{prefix}expected_rms'] = float(fundamental_amp / 1.414)
+        
+        signal_band_half_width_hz = 500.0 
+        signal_band_start = max(0, fundamental_idx - int(signal_band_half_width_hz / freq_resolution))
+        signal_band_end = min(n//2, fundamental_idx + int(signal_band_half_width_hz / freq_resolution))
+        signal_power = np.sum(pos_mag[signal_band_start:signal_band_end]**2)
+
+        noise_mask = np.ones(n//2, dtype=bool)
+        noise_mask[signal_band_start:signal_band_end] = False
+
+        for h in range(2, 6):
+            harm_idx = int(fundamental_freq * h / freq_resolution)
+            harm_start = max(0, harm_idx - int(100/freq_resolution))
+            harm_end = min(n//2, harm_idx + int(100/freq_resolution))
+            noise_mask[harm_start:harm_end] = False
+
+        noise_mask[:int(100/freq_resolution)] = False
+        
+        noise_power = np.sum(pos_mag[noise_mask]**2)
+
+        if noise_power > 1e-10:
+            snr_db = float(10 * np.log10(signal_power / noise_power))
+        else:
+            snr_db = 100.0  
+        
+        features[f'{prefix}SNR_dB'] = snr_db
+
+        if signal_power > 1e-10:
+            features[f'{prefix}noise_to_signal_ratio'] = float(np.sqrt(noise_power / signal_power))
+        else:
+            features[f'{prefix}noise_to_signal_ratio'] = 0.0
+
         harmonics = []
         max_harmonic = self.feature_config.get('classical', {}).get('max_harmonic', 5)
-        
+
         for h in range(2, max_harmonic + 1):
             target_freq = fundamental_freq * h
             if target_freq > self.config.fs / 2:
                 break
+            
             freq_idx = np.argmin(np.abs(pos_freqs - target_freq))
-            # Узкое окно вокруг гармоники
-            window_bins = max(1, int(0.01 * n))
-            start = max(0, freq_idx - window_bins)
+            window_bins = 2
+            start = max(fundamental_idx + 1, freq_idx - window_bins)
             end = min(n//2, freq_idx + window_bins)
-            harmonic_amp = np.max(pos_mag[start:end])
+            
+            if start < end:
+                harmonic_amp = float(np.max(pos_mag[start:end]))
+            else:
+                harmonic_amp = 0.0
+                
             harmonics.append(harmonic_amp)
             features[f'{prefix}H{h}_amplitude'] = harmonic_amp
         
         if fundamental_amp > 1e-6:
             thd = np.sqrt(sum(h**2 for h in harmonics)) / fundamental_amp
-            features[f'{prefix}THD_percent'] = thd * 100
-            features[f'{prefix}THD_dB'] = 20 * np.log10(thd + 1e-10)
+            features[f'{prefix}THD_percent'] = float(thd * 100)
+            features[f'{prefix}THD_dB'] = float(20 * np.log10(thd + 1e-10))
         else:
             features[f'{prefix}THD_percent'] = 0.0
             features[f'{prefix}THD_dB'] = -100.0
@@ -390,46 +428,47 @@ class RealFeatureExtractor:
         return features
     
     def extract_statistical_features(self, signal: np.ndarray, prefix: str = '') -> Dict[str, float]:
-        """Статистические признаки"""
         features = {}
-        
         features[f'{prefix}mean'] = np.mean(signal)
         features[f'{prefix}median'] = np.median(signal)
         features[f'{prefix}std'] = np.std(signal)
         features[f'{prefix}variance'] = np.var(signal)
         features[f'{prefix}RMS'] = np.sqrt(np.mean(signal**2))
-        
         features[f'{prefix}skewness'] = stats.skew(signal)
         features[f'{prefix}kurtosis'] = stats.kurtosis(signal)
+
+        try:
+            skew_val = stats.skew(signal)
+            features[f'{prefix}skewness'] = float(skew_val) if not np.isnan(skew_val) else 0.0
+        except Exception:
+            features[f'{prefix}skewness'] = 0.0
+            
+        try:
+            kurt_val = stats.kurtosis(signal)
+            features[f'{prefix}kurtosis'] = float(kurt_val) if not np.isnan(kurt_val) else 0.0
+        except Exception:
+            features[f'{prefix}kurtosis'] = 0.0
         
         peak = np.max(np.abs(signal))
         rms = features[f'{prefix}RMS']
         features[f'{prefix}crest_factor'] = peak / (rms + 1e-10)
+        features[f'{prefix}zero_crossing_rate'] = np.sum(np.diff(np.signbit(signal))) / len(signal)
         
-        zero_crossings = np.sum(np.diff(np.signbit(signal))) / len(signal)
-        features[f'{prefix}zero_crossing_rate'] = zero_crossings
-        
-        analytic_signal = hilbert(signal)
-        envelope = np.abs(analytic_signal)
-        
+        envelope = np.abs(hilbert(signal))
         features[f'{prefix}envelope_mean'] = np.mean(envelope)
         features[f'{prefix}envelope_std'] = np.std(envelope)
         features[f'{prefix}envelope_max'] = np.max(envelope)
         features[f'{prefix}envelope_min'] = np.min(envelope)
         features[f'{prefix}envelope_variance'] = np.var(envelope)
-        
         return features
 
     def extract_stability_features(self, signal: np.ndarray, prefix: str = '') -> Dict[str, float]:
-        """
-        Оценивает постоянство спектральных и амплитудных характеристик сигнала.
-        """
         features = {}
         n = len(signal)
         samples_per_period = int(self.config.fs / self.config.f_sig)
-
-        min_periods_for_stability = 15
-        if n < samples_per_period * min_periods_for_stability:
+        min_periods = 15
+        
+        if n < samples_per_period * min_periods:
             features[f'{prefix}thd_cv'] = 0.0
             features[f'{prefix}rms_cv'] = 0.0
             return features
@@ -437,8 +476,7 @@ class RealFeatureExtractor:
         segment_length = samples_per_period * 10 
         n_segments = max(1, (n - segment_length) // (segment_length // 2) + 1)  
         
-        thd_values = []
-        rms_values = []
+        thd_values, rms_values = [], []
         
         for i in range(n_segments):
             start = i * (segment_length // 2)
@@ -450,36 +488,38 @@ class RealFeatureExtractor:
 
             dc = np.mean(seg)
             seg_ac = seg - dc
-            fft_vals = fft(seg_ac)
-            fft_freqs = fftfreq(len(seg), d=1.0/self.config.fs)
-            fft_mag = np.abs(fft_vals) / len(seg)
-            
-            pos_idx = np.where(fft_freqs > 0)[0]
-            pos_freqs = fft_freqs[pos_idx]
-            pos_mag = fft_mag[pos_idx]
 
-            freq_res = self.config.fs / len(seg)
-            s_start = max(0, int(1000 / freq_res))
-            s_end = min(len(pos_freqs), int(5000 / freq_res))
+            fft_vals = fft(seg_ac * np.hanning(len(seg)))
+            fft_freqs = fftfreq(len(seg), d=1.0/self.config.fs)
+            fft_mag = (2.0 * np.abs(fft_vals)) / np.sum(np.hanning(len(seg)))
             
-            if s_end > s_start:
-                fund_idx_local = s_start + np.argmax(pos_mag[s_start:s_end])
-                fund_amp = pos_mag[fund_idx_local]
+            pos_idx = np.where(fft_freqs > 100.0)[0] # Игнорируем < 100 Гц
+            if len(pos_idx) == 0:
+                continue
+
+            pos_mag = fft_mag[pos_idx]
+            
+            fund_idx_local = pos_idx[np.argmax(pos_mag)]
+            fund_amp = fft_mag[fund_idx_local]
+            fund_freq = fft_freqs[fund_idx_local]
+            
+            harmonics_sq_sum = 0.0
+            for h in range(2, 6):
+                target_f = fund_freq * h
+                if target_f > self.config.fs / 2: break
                 
-                harmonics_sq_sum = 0.0
-                for h in range(2, 6):
-                    target_f = pos_freqs[fund_idx_local] * h
-                    if target_f > self.config.fs / 2: break
-                    h_idx = np.argmin(np.abs(pos_freqs - target_f))
-                    w_bins = max(1, int(0.01 * len(seg)))
-                    h_amp = np.max(pos_mag[max(0,h_idx-w_bins):min(len(pos_mag),h_idx+w_bins)])
+                h_idx = np.argmin(np.abs(fft_freqs - target_f))
+                w_bins = 2
+                h_start = max(fund_idx_local + 1, h_idx - w_bins)
+                h_end = min(len(fft_freqs)//2, h_idx + w_bins)
+                
+                if h_start < h_end:
+                    h_amp = float(np.max(fft_mag[h_start:h_end]))
                     harmonics_sq_sum += h_amp**2
                     
-                seg_thd = np.sqrt(harmonics_sq_sum) / (fund_amp + 1e-10) if fund_amp > 1e-6 else 0.0
-                thd_values.append(seg_thd * 100)
-
-            seg_rms = np.sqrt(np.mean(seg**2))
-            rms_values.append(seg_rms)
+            seg_thd = np.sqrt(harmonics_sq_sum) / (fund_amp + 1e-10) if fund_amp > 1e-6 else 0.0
+            thd_values.append(seg_thd * 100)
+            rms_values.append(np.sqrt(np.mean(seg**2)))
         
         if len(thd_values) > 2 and np.mean(thd_values) > 1e-6:
             features[f'{prefix}thd_cv'] = float(np.std(thd_values) / np.mean(thd_values))
@@ -494,133 +534,91 @@ class RealFeatureExtractor:
         return features
 
     def extract_contamination_features(self, signal: np.ndarray, prefix: str = '') -> Dict[str, float]:
-        """
-        Вычисляет признаки для детекции кратковременных провалов амплитуды (Contamination).
-        """
         features = {}
         n = len(signal)
         samples_per_period = int(self.config.fs / self.config.f_sig)  
         
         if n < samples_per_period * 3: 
-            features[f'{prefix}max_dip_depth'] = 0.0
-            features[f'{prefix}max_dip_duration_periods'] = 0.0
+            features[f'{prefix}max_deviation_depth'] = 0.0
+            features[f'{prefix}max_deviation_duration_periods'] = 0.0
             return features
 
-        analytic_signal = hilbert(signal)
-        envelope = np.abs(analytic_signal)
-
         n_periods = n // samples_per_period
-        segment_amplitudes = []
-        
+        period_maxs = []
+        period_mins = []
         for i in range(n_periods):
             start = i * samples_per_period
             end = start + samples_per_period
-            segment_amplitudes.append(np.median(envelope[start:end]))
+            period_maxs.append(np.max(signal[start:end]))
+            period_mins.append(np.min(signal[start:end]))
         
-        if len(segment_amplitudes) == 0:
-            features[f'{prefix}max_dip_depth'] = 0.0
-            features[f'{prefix}max_dip_duration_periods'] = 0.0
-            return features
+        maxs = np.array(period_maxs)
+        mins = np.array(period_mins)
 
-        seg_amps = np.array(segment_amplitudes)
+        window_size = min(101, n_periods // 2) 
+        if window_size % 2 == 0: window_size += 1 # Делаем нечетным для симметрии
+
+        normal_maxs = pd.Series(maxs).rolling(window=window_size, center=True, min_periods=1).median().values
+        normal_mins = pd.Series(mins).rolling(window=window_size, center=True, min_periods=1).median().values
         
-        window_size = 5
-        local_normal_levels = pd.Series(seg_amps).rolling(window=window_size, center=True, min_periods=1).median().values
-        local_normal_levels = np.maximum(local_normal_levels, 1e-6)
-        is_dip = seg_amps < (0.91 * local_normal_levels)
+        normal_maxs = np.maximum(normal_maxs, 1e-6)
+        normal_mins = np.minimum(normal_mins, -1e-6)
         
-        max_dip_duration = 0
-        current_dip_duration = 0
-        for dip in is_dip:
-            if dip:
-                current_dip_duration += 1
-                max_dip_duration = max(max_dip_duration, current_dip_duration)
+        relative_max_dev = (normal_maxs - maxs) / (np.abs(normal_maxs) + 1e-6)
+        is_max_constriction = relative_max_dev > 0.10 # Пик упал более чем на 10%
+
+        relative_min_dev = (mins - normal_mins) / (np.abs(normal_mins) + 1e-6)
+        is_min_constriction = relative_min_dev > 0.10 
+
+        is_constriction = is_max_constriction | is_min_constriction
+
+        edge_cut = max(1, int(n_periods * 0.10))
+        is_constriction[:edge_cut] = False
+        is_constriction[-edge_cut:] = False
+
+        max_anomaly_duration = 0
+        current_anomaly_duration = 0
+        for constriction in is_constriction:
+            if constriction:
+                current_anomaly_duration += 1
+                max_anomaly_duration = max(max_anomaly_duration, current_anomaly_duration)
             else:
-                current_dip_duration = 0
-                
-        local_max_dip_depth = 0.0
-        if max_dip_duration > 0:
-            dip_indices = np.where(is_dip)[0]
-            local_max_dip_depth = float(np.max(1.0 - (seg_amps[dip_indices] / local_normal_levels[dip_indices])))
+                current_anomaly_duration = 0
 
-        half_point = len(seg_amps) // 2
-        norm_level = np.median(seg_amps[:half_point])
-        current_level = np.median(seg_amps[half_point:])
-        global_drop = max(0.0, 1.0 - (current_level / norm_level)) if norm_level > 1e-6 else 0.0
+        max_deviation_depth = 0.0
+        if max_anomaly_duration > 0:
+            anomaly_indices = np.where(is_constriction)[0]
+            max_dev_max = float(np.max(relative_max_dev[anomaly_indices])) if np.any(is_max_constriction[anomaly_indices]) else 0.0
+            max_dev_min = float(np.max(relative_min_dev[anomaly_indices])) if np.any(is_min_constriction[anomaly_indices]) else 0.0
+            max_deviation_depth = max(max_dev_max, max_dev_min)
 
-        x = np.arange(len(seg_amps))
-        x_norm = (x - x.mean()) / (x.std() + 1e-10)
-
-        slope, intercept = np.polyfit(x_norm, seg_amps, 1)
-        
-        trend_drop = 0.0
-        correlation = np.corrcoef(x_norm, seg_amps)[0, 1]
-        
-        if slope < -0.3 and correlation < -0.5: 
-            predicted_start = slope * x_norm[0] + intercept
-            predicted_end = slope * x_norm[-1] + intercept
-            if predicted_start > 1e-6:
-                trend_drop = (predicted_start - predicted_end) / predicted_start
-
-        final_depth = max(local_max_dip_depth, global_drop, trend_drop)
-        
-        final_duration = float(max_dip_duration)
-        if global_drop > 0.005 or trend_drop > 0.005:
-            tail_periods = len(seg_amps) - half_point
-            final_duration = max(final_duration, float(tail_periods))
-
-        features[f'{prefix}max_dip_depth'] = final_depth
-        features[f'{prefix}max_dip_duration_periods'] = final_duration
-        
+        features[f'{prefix}max_deviation_depth'] = max_deviation_depth
+        features[f'{prefix}max_deviation_duration_periods'] = float(max_anomaly_duration)
         return features
     
-    def extract_elliptical_features(self, sin_signal: np.ndarray, 
-                                cos_signal: np.ndarray, 
-                                prefix: str = '') -> Dict[str, float]:
-        """Эллиптические признаки фигуры Лиссажу с максимальной защитой от сбоев"""
+    def extract_elliptical_features(self, sin_signal: np.ndarray, cos_signal: np.ndarray, prefix: str = '') -> Dict[str, float]:
         features = {}
-        
-        sin_signal = np.real(np.asarray(sin_signal, dtype=np.float64))
-        cos_signal = np.real(np.asarray(cos_signal, dtype=np.float64))
-        sin_signal = np.nan_to_num(sin_signal, nan=0.0, posinf=0.0, neginf=0.0)
-        cos_signal = np.nan_to_num(cos_signal, nan=0.0, posinf=0.0, neginf=0.0)
+        sin_signal = np.nan_to_num(np.real(np.asarray(sin_signal, dtype=np.float64)), nan=0.0, posinf=0.0, neginf=0.0)
+        cos_signal = np.nan_to_num(np.real(np.asarray(cos_signal, dtype=np.float64)), nan=0.0, posinf=0.0, neginf=0.0)
 
-        dc_sin = float(np.mean(sin_signal))
-        dc_cos = float(np.mean(cos_signal))
-        
-        sin_centered = sin_signal - dc_sin
-        cos_centered = cos_signal - dc_cos
+        dc_sin, dc_cos = float(np.mean(sin_signal)), float(np.mean(cos_signal))
+        sin_centered, cos_centered = sin_signal - dc_sin, cos_signal - dc_cos
         
         if np.var(sin_centered) < 1e-8 or np.var(cos_centered) < 1e-8:
-            logger.debug(f"Сигнал практически постоянный (дисперсия 0), эллиптические признаки обнулены.")
-            for key in ['center_x', 'center_y', 'semi_major', 'semi_minor', 
-                        'rotation_angle_rad', 'rotation_angle_deg', 'ellipticity',
-                        'phase_shift_rad', 'phase_shift_deg', 'area', 'perimeter',
-                        'fitting_quality', 'amplitude_modulation']:
+            for key in ['center_x', 'center_y', 'semi_major', 'semi_minor', 'rotation_angle_rad', 'rotation_angle_deg', 'ellipticity', 'phase_shift_rad', 'phase_shift_deg', 'area', 'perimeter', 'fitting_quality', 'amplitude_modulation']:
                 features[f'{prefix}{key}'] = 0.0
-            features[f'{prefix}center_x'] = dc_sin
-            features[f'{prefix}center_y'] = dc_cos
+            features[f'{prefix}center_x'], features[f'{prefix}center_y'] = dc_sin, dc_cos
             return features
         
         try:
-            features[f'{prefix}center_x'] = dc_sin
-            features[f'{prefix}center_y'] = dc_cos
+            features[f'{prefix}center_x'], features[f'{prefix}center_y'] = dc_sin, dc_cos
+            amp_sin, amp_cos = np.std(sin_centered), np.std(cos_centered)
             
-            # Нормализуем амплитуды перед расчетом эллипса
-            amp_sin = np.std(sin_centered)
-            amp_cos = np.std(cos_centered)
+            sin_norm = sin_centered / amp_sin if amp_sin > 1e-10 else sin_centered
+            cos_norm = cos_centered / amp_cos if amp_cos > 1e-10 else cos_centered
             
-            if amp_sin > 1e-10 and amp_cos > 1e-10:
-                sin_normalized = sin_centered / amp_sin
-                cos_normalized = cos_centered / amp_cos
-            else:
-                sin_normalized = sin_centered
-                cos_normalized = cos_centered
-            
-            # Теперь считаем ковариационную матрицу на нормализованных сигналах
-            cov_matrix = np.cov(sin_normalized, cos_normalized)
-            cov_matrix = np.real(cov_matrix)
-            cov_matrix = (cov_matrix + cov_matrix.T) / 2.0
+            cov_matrix = np.cov(sin_norm, cos_norm)
+            cov_matrix = np.real((cov_matrix + cov_matrix.T) / 2.0)
             
             eigenvalues, eigenvectors = np.linalg.eigh(cov_matrix)
             eigenvalues = np.maximum(eigenvalues, 0.0)
@@ -629,173 +627,118 @@ class RealFeatureExtractor:
             semi_minor = float(np.sqrt(2.0 * np.min(eigenvalues)))
             
             major_axis_idx = int(np.argmax(eigenvalues))
-            angle_rad = float(np.arctan2(eigenvectors[1, major_axis_idx], 
-                                        eigenvectors[0, major_axis_idx]))
+            angle_rad = float(np.arctan2(eigenvectors[1, major_axis_idx], eigenvectors[0, major_axis_idx]))
             features[f'{prefix}rotation_angle_rad'] = angle_rad
             features[f'{prefix}rotation_angle_deg'] = float(np.degrees(angle_rad))
             
-            if semi_major > 1e-10:
-                eccentricity = float(np.sqrt(max(0.0, 1.0 - (semi_minor / semi_major)**2)))
-                features[f'{prefix}ellipticity'] = 1.0 - eccentricity
-            else:
-                features[f'{prefix}ellipticity'] = 0.0
+            features[f'{prefix}ellipticity'] = 1.0 - float(np.sqrt(max(0.0, 1.0 - (semi_minor / (semi_major + 1e-10))**2))) if semi_major > 1e-10 else 0.0
             
-            # Вычисляем FFT обоих сигналов
+            # Фаза через кросс-спектр
             fft_sin = fft(sin_centered * np.hanning(len(sin_centered)))
             fft_cos = fft(cos_centered * np.hanning(len(cos_centered)))
-
             cross_spectrum = np.conj(fft_sin) * fft_cos
             
-            # Фаза кросс-спектра на основной частоте
-            # Находим индекс основной частоты
             freqs = fftfreq(len(sin_centered), d=1.0/self.config.fs)
-            pos_freqs_idx = np.where(freqs > 0)[0]
-            
-            # Ищем пик в спектре sin
-            mag_sin = np.abs(fft_sin[pos_freqs_idx])
-            fundamental_idx_local = pos_freqs_idx[np.argmax(mag_sin)]
-            
-            # Берем фазу кросс-спектра на этой частоте
-            phase_at_fundamental = np.angle(cross_spectrum[fundamental_idx_local])
-            
-            # Преобразуем в градусы и нормализуем к [-180, 180]
-            phase_shift_deg = float(np.degrees(phase_at_fundamental))
-            phase_shift_deg = (phase_shift_deg + 180) % 360 - 180
-            
+            pos_freqs_idx = np.where(freqs > 100.0)[0] # Автопоиск > 100 Гц
+            if len(pos_freqs_idx) > 0:
+                mag_sin = np.abs(fft_sin[pos_freqs_idx])
+                fundamental_idx_local = pos_freqs_idx[np.argmax(mag_sin)]
+                phase_at_fundamental = np.angle(cross_spectrum[fundamental_idx_local])
+                phase_shift_deg = float(np.degrees(phase_at_fundamental))
+                phase_shift_deg = (phase_shift_deg + 180) % 360 - 180
+            else:
+                phase_shift_deg = 90.0
+                
             features[f'{prefix}phase_shift_rad'] = float(np.radians(phase_shift_deg))
             features[f'{prefix}phase_shift_deg'] = phase_shift_deg
-            
-            area = float(np.pi * semi_major * semi_minor)
-            features[f'{prefix}area'] = area
+            features[f'{prefix}area'] = float(np.pi * semi_major * semi_minor)
             
             h = ((semi_major - semi_minor) / (semi_major + semi_minor + 1e-10))**2
-            perimeter = float(np.pi * (semi_major + semi_minor) * 
-                            (1 + 3*h / (10 + np.sqrt(max(0.0, 4 - 3*h)))))
-            features[f'{prefix}perimeter'] = perimeter
+            features[f'{prefix}perimeter'] = float(np.pi * (semi_major + semi_minor) * (1 + 3*h / (10 + np.sqrt(max(0.0, 4 - 3*h)))))
             
             if semi_major > 1e-10 and semi_minor > 1e-10:
-                normalized_sin = sin_centered / semi_major
-                normalized_cos = cos_centered / semi_minor
-                radius = np.sqrt(normalized_sin**2 + normalized_cos**2)
-                fitting_error = float(np.std(radius - 1.0))
-                features[f'{prefix}fitting_quality'] = 1.0 / (1.0 + fitting_error)
+                radius = np.sqrt((sin_centered/semi_major)**2 + (cos_centered/semi_minor)**2)
+                std_radius = float(np.std(radius - 1.0))
+                # Защита от Inf/NaN при делении или вырожденном эллипсе
+                if np.isnan(std_radius) or np.isinf(std_radius):
+                    std_radius = 0.0
+                features[f'{prefix}fitting_quality'] = 1.0 / (1.0 + std_radius)
             else:
                 features[f'{prefix}fitting_quality'] = 0.0
-            
-            amplitude_modulation = float(np.std(np.sqrt(sin_centered**2 + cos_centered**2)))
-            features[f'{prefix}amplitude_modulation'] = amplitude_modulation
-            
+                
+            features[f'{prefix}amplitude_modulation'] = float(np.std(np.sqrt(sin_centered**2 + cos_centered**2)))
         except Exception as e:
-            logger.error(f"  Критическая ошибка в эллиптических признаках: {e}")
-            for key in ['center_x', 'center_y', 'semi_major', 'semi_minor', 
-                        'rotation_angle_rad', 'rotation_angle_deg', 'ellipticity',
-                        'phase_shift_rad', 'phase_shift_deg', 'area', 'perimeter',
-                        'fitting_quality', 'amplitude_modulation']:
+            logger.error(f"Ошибка в эллиптических признаках: {e}")
+            for key in ['center_x', 'center_y', 'semi_major', 'semi_minor', 'rotation_angle_rad', 'rotation_angle_deg', 'ellipticity', 'phase_shift_rad', 'phase_shift_deg', 'area', 'perimeter', 'fitting_quality', 'amplitude_modulation']:
                 features[f'{prefix}{key}'] = 0.0
-        
         return features
 
-    def extract_all_features(self, sin_signal: np.ndarray, 
-                            cos_signal: np.ndarray,
-                            direction: int = 1) -> Dict[str, float]:
-        """Извлечь все признаки из пары сигналов sin/cos"""
+    def extract_all_features(self, sin_signal: np.ndarray, cos_signal: np.ndarray, direction: int = 1) -> Dict[str, float]:
         features = {}
-        
         if direction == -1:
             cos_signal = -cos_signal
         
         features.update(self.extract_spectral_features(sin_signal, 'sin_'))
         features.update(self.extract_spectral_features(cos_signal, 'cos_'))
-        
         features.update(self.extract_statistical_features(sin_signal, 'sin_'))
         features.update(self.extract_statistical_features(cos_signal, 'cos_'))
-
         features.update(self.extract_stability_features(sin_signal, 'sin_'))
         features.update(self.extract_stability_features(cos_signal, 'cos_'))
-
-        # features.update(self.extract_contamination_features(sin_signal, 'sin_'))
-        # features.update(self.extract_contamination_features(cos_signal, 'cos_'))
-        
         features.update(self.extract_elliptical_features(sin_signal, cos_signal, 'ellipse_'))
         
-        features['cross_correlation'] = np.corrcoef(sin_signal, cos_signal)[0, 1]
-        features['amplitude_ratio'] = (np.std(sin_signal) / (np.std(cos_signal) + 1e-10))
+        features['cross_correlation'] = float(np.corrcoef(sin_signal, cos_signal)[0, 1])
+        features['amplitude_ratio'] = float(np.std(sin_signal) / (np.std(cos_signal) + 1e-10))
         features['phase_orthogonality_error'] = abs(features['ellipse_phase_shift_deg'] - 90.0)
-        
         return features
     
     def process_archive(self, zip_path: Path) -> List[Dict]:
         logger.info(f"Обработка архива: {zip_path.name}")
-        
         episodes = self.parser.load_all_episodes(zip_path)
         results = []
         
         for ep_data in episodes:
             channels = ep_data['channels']
-    
             if 'sum' not in channels:
-                logger.warning(f"Пропуск эпизода {ep_data['episode']}, части {ep_data['part']}: нет канала sum")
                 continue
             
             try:
                 sum_channel = channels['sum']
-                sin_signal = sum_channel.normalized_w1
-                cos_signal = sum_channel.normalized_w2 
+                sin_signal, cos_signal = sum_channel.normalized_w1, sum_channel.normalized_w2 
                 
                 if len(sin_signal) < 10 or len(cos_signal) < 10:
-                    logger.warning(f"Эпизод {ep_data['episode']}: сигналы слишком короткие")
                     continue
                 
                 direction = self.direction_detector.detect_direction(sin_signal, cos_signal)
-                
-                # Извлекаем основные спектральные, статистические и эллиптические признаки из Sum
                 features = self.extract_all_features(sin_signal, cos_signal, direction)
 
-                comp_max_dip_depth = 0.0
-                comp_max_dip_duration = 0.0
+                comp_max_deviation_depth = 0.0
+                comp_max_deviation_duration = 0.0
 
                 if 'components' in channels:
                     for comp_channel in channels['components']:
                         if comp_channel.name != "5+9":
-                            continue
+                            continue 
                         
                         for sig_name, signal in [('w1', comp_channel.normalized_w1), ('w2', comp_channel.normalized_w2)]:
                             comp_feats = self.extract_contamination_features(signal, prefix=f'comp_{comp_channel.name}_{sig_name}_')
-                      
-                            depth = comp_feats.get(f'comp_{comp_channel.name}_{sig_name}_max_dip_depth', 0.0)
-                            duration = comp_feats.get(f'comp_{comp_channel.name}_{sig_name}_max_dip_duration_periods', 0.0)
-
-                            if depth > comp_max_dip_depth:
-                                comp_max_dip_depth = depth
-                            if duration > comp_max_dip_duration:
-                                comp_max_dip_duration = duration
-               
+                            depth = comp_feats.get(f'comp_{comp_channel.name}_{sig_name}_max_deviation_depth', 0.0)
+                            duration = comp_feats.get(f'comp_{comp_channel.name}_{sig_name}_max_deviation_duration_periods', 0.0)
+                            if depth > comp_max_deviation_depth: comp_max_deviation_depth = depth
+                            if duration > comp_max_deviation_duration: comp_max_deviation_duration = duration
                             features.update(comp_feats)
 
-                features['comp_max_dip_depth'] = comp_max_dip_depth
-                features['comp_max_dip_duration_periods'] = comp_max_dip_duration
-
-                features['archive'] = ep_data['archive']
-                features['episode'] = ep_data['episode']
-                features['part'] = ep_data['part']
-                features['rotation_direction'] = direction
-                features['sin_channel'] = f"{sum_channel.name}_w1"
-                features['cos_channel'] = f"{sum_channel.name}_w2"
-                features['signal_length'] = len(sin_signal)
-                
+                features['comp_max_deviation_depth'] = comp_max_deviation_depth
+                features['comp_max_deviation_duration_periods'] = comp_max_deviation_duration
+                features.update({'archive': ep_data['archive'], 'episode': ep_data['episode'], 'part': ep_data['part'], 
+                                 'rotation_direction': direction, 'sin_channel': f"{sum_channel.name}_w1", 
+                                 'cos_channel': f"{sum_channel.name}_w2", 'signal_length': len(sin_signal)})
                 results.append(features)
-                
             except Exception as e:
                 logger.error(f"Ошибка в эпизоде {ep_data['episode']}, части {ep_data['part']}: {e}")
-                import traceback
-                logger.debug(traceback.format_exc())
                 continue
-        
-        logger.info(f"Извлечено {len(results)} наборов признаков из {zip_path.name}")
         return results
     
     def process_directory(self, raw_dir: str, output_path: str = None) -> pd.DataFrame:
-        """Обработать все архивы в директории"""
         archives = self.parser.discover_archives(raw_dir)
         
         all_features = []
@@ -818,90 +761,140 @@ class RealFeatureExtractor:
 
     def auto_label_features(self, df_features: pd.DataFrame) -> pd.DataFrame:
         """
-        Автоматическая разметка на основе физических критериев (15 классов).
+        Автоматическая разметка классов на основе физических моделей дефектов,
+        согласованных с src/generate_signals.py.
         """
-        logger.info("Начинаем автоматическую разметку на основе физических критериев...")
+        rms_median = df_features['sin_RMS'].median()
+        thd_50 = df_features['sin_THD_percent'].median()
+        snr_50 = df_features['sin_SNR_dB'].median()
+        phase_median = df_features['ellipse_phase_shift_deg'].median()
 
-        thresholds = {  
-            'rms_low': 0.65,           
-            'thd_noise': 75.0,                 
-            'phase_deviation': 15.0,
-            'contamination_depth': 0.01,      
-            'contamination_min_dur': 1,     
-            'contamination_max_dur': 100,
-            'stability_cv_max': 0.05   
+        logger.info(f"Базовые статистики:")
+        logger.info(f"  RMS  median = {rms_median:.3f}")
+        logger.info(f"  THD  median = {thd_50:.2f}%")
+        logger.info(f"  SNR  median = {snr_50:.1f} dB")
+        logger.info(f"  Phase median = {phase_median:.1f}°")
+
+        thd_contamination = max(5.0, thd_50 * 1.5)
+
+        rms_amplitude_loss = rms_median * 0.85
+
+        snr_noise = min(25.0, snr_50 * 0.7)
+
+        noise_ratio_threshold = df_features['sin_noise_to_signal_ratio'].quantile(0.75) * 1.2
+
+        phase_deviation = 5.0
+
+        thresholds = {
+            'thd_contamination': thd_contamination,
+            'rms_amplitude_loss': rms_amplitude_loss,
+            'snr_noise': snr_noise,
+            'noise_ratio': noise_ratio_threshold,
+            'phase_deviation': phase_deviation,
         }
 
-        def assign_class(row):
+        logger.info(f"Пороги дефектов:")
+        logger.info(f"  Contamination : THD > {thd_contamination:.2f}%")
+        logger.info(f"  Amplitude loss: RMS < {rms_amplitude_loss:.3f}")
+        logger.info(f"  Noise         : SNR < {snr_noise:.1f} dB И noise_ratio > {noise_ratio_threshold:.4f}")
+        logger.info(f"  Phase imbalance: |phase - 90°| > {phase_deviation:.1f}°")
+
+        def detect_defects(row):
             defects = []
 
-            sin_rms = row.get('sin_RMS', 1.0)
-            cos_rms = row.get('cos_RMS', 1.0)
-            sin_thd = row.get('sin_THD_percent', 0.0)
-            cos_thd = row.get('cos_THD_percent', 0.0)
-            phase_shift = row.get('ellipse_phase_shift_deg', 90)
-
-            sin_thd_cv = row.get('sin_thd_cv', 1.0)
-            cos_thd_cv = row.get('cos_thd_cv', 1.0)
-            sin_rms_cv = row.get('sin_rms_cv', 1.0)
-            cos_rms_cv = row.get('cos_rms_cv', 1.0)
-
-            comp_dip_depth = row.get('comp_max_dip_depth', 0.0)
-            comp_dip_duration = row.get('comp_max_dip_duration_periods', 0.0)
-
-            is_contamination = (
-                (comp_dip_depth >= thresholds['contamination_depth']) and
-                (thresholds['contamination_min_dur'] <= comp_dip_duration <= thresholds['contamination_max_dur'])
-            )
-
-            is_amp_loss = (
-                ((sin_rms < thresholds['rms_low']) or (cos_rms < thresholds['rms_low'])) and
-                (sin_rms_cv < thresholds['stability_cv_max']) and
-                (cos_rms_cv < thresholds['stability_cv_max'])
-            )
-                
-            is_noise = (
-                ((sin_thd > thresholds['thd_noise']) or (cos_thd > thresholds['thd_noise'])) and
-                (sin_thd_cv < thresholds['stability_cv_max']) and 
-                (cos_thd_cv < thresholds['stability_cv_max'])
-            )
-            
-            is_phase_imb = abs(abs(phase_shift) - 90) > thresholds['phase_deviation']
-
-            if is_contamination:
+            depth = row.get('comp_max_deviation_depth', 0.0)
+            dur   = row.get('comp_max_deviation_duration_periods', 0.0)
+            if depth > 0.10 and 2 <= dur <= 15:
                 defects.append('contamination')
-            else:
-                if is_amp_loss: defects.append('amplitude_loss')
-                if is_noise: defects.append('noise')
-                if is_phase_imb: defects.append('phase_imbalance')
 
-            if not defects:
-                return 0
+            sin_rms, cos_rms = row.get('sin_RMS', 1.0), row.get('cos_RMS', 1.0)
+            if sin_rms < thresholds['rms_amplitude_loss'] and cos_rms < thresholds['rms_amplitude_loss']:
+                defects.append('amplitude_loss')
 
-            defect_combinations = {
-                frozenset(['contamination']): 1,
-                frozenset(['amplitude_loss']): 2,
-                frozenset(['noise']): 3,
-                frozenset(['phase_imbalance']): 4,
-                frozenset(['contamination', 'amplitude_loss']): 5,
-                frozenset(['contamination', 'noise']): 6,
-                frozenset(['contamination', 'phase_imbalance']): 7,
-                frozenset(['amplitude_loss', 'noise']): 8,
-                frozenset(['amplitude_loss', 'phase_imbalance']): 9,
-                frozenset(['noise', 'phase_imbalance']): 10,
-                frozenset(['contamination', 'amplitude_loss', 'noise']): 11,
-                frozenset(['contamination', 'amplitude_loss', 'phase_imbalance']): 12,
-                frozenset(['contamination', 'noise', 'phase_imbalance']): 13,
-                frozenset(['amplitude_loss', 'noise', 'phase_imbalance']): 14
-            }
-            
-            return defect_combinations.get(frozenset(defects), -1)
+            sin_snr = row.get('sin_SNR_dB', 100.0)
+            cos_snr = row.get('cos_SNR_dB', 100.0)
+            sin_nr = row.get('sin_noise_to_signal_ratio', 0.0)
+            cos_nr = row.get('cos_noise_to_signal_ratio', 0.0)
+            snr_bad = (sin_snr < thresholds['snr_noise']) and (cos_snr < thresholds['snr_noise'])
+            nr_bad = (sin_nr > thresholds['noise_ratio']) or (cos_nr > thresholds['noise_ratio'])
+            if snr_bad and nr_bad:
+                defects.append('noise')
 
-        df_features['class_label'] = df_features.apply(assign_class, axis=1)
+            phase_shift = row.get('ellipse_phase_shift_deg', 90.0)
+            if abs(abs(phase_shift) - 90.0) > thresholds['phase_deviation']:
+                defects.append('phase_imbalance')
+
+            return defects
+
+        DEFECT_TO_CLASS = {
+            frozenset():                                      0,   
+            frozenset({'contamination'}):                     1,
+            frozenset({'amplitude_loss'}):                    2,
+            frozenset({'noise'}):                             3,
+            frozenset({'phase_imbalance'}):                   4,
+            frozenset({'contamination', 'amplitude_loss'}):   5,
+            frozenset({'contamination', 'noise'}):            6,
+            frozenset({'contamination', 'phase_imbalance'}):  7,
+            frozenset({'amplitude_loss', 'noise'}):           8,
+            frozenset({'amplitude_loss', 'phase_imbalance'}): 9,
+            frozenset({'noise', 'phase_imbalance'}):          10,
+            frozenset({'contamination', 'amplitude_loss', 'noise'}):                  11,
+            frozenset({'contamination', 'amplitude_loss', 'phase_imbalance'}):        12,
+            frozenset({'contamination', 'noise', 'phase_imbalance'}):                 13,
+            frozenset({'amplitude_loss', 'noise', 'phase_imbalance'}):                14,
+        }
+
+        df_features['class_label'] = df_features.apply(
+            lambda row: DEFECT_TO_CLASS.get(frozenset(detect_defects(row)), -1),
+            axis=1
+        )
+
+        class_dist = df_features['class_label'].value_counts().sort_index()
+        logger.info(f"Распределение классов после разметки:")
+        for cls, cnt in class_dist.items():
+            logger.info(f"  Class {int(cls):2d}: {cnt:5d} ({cnt/len(df_features)*100:5.2f}%)")
+
+        n_unlabeled = (df_features['class_label'] == -1).sum()
+        if n_unlabeled > 0:
+            logger.warning(f"Не размечено (неизвестная комбинация): {n_unlabeled}")
 
         return df_features
-    
-    def plot_sample_signals_by_class(self, df_labeled: pd.DataFrame, raw_dir: str, output_dir: str, max_samples: int = 10):
+
+    def balance_classes(self, df: pd.DataFrame, strategy: str = 'oversample', random_state: int = 42) -> pd.DataFrame:
+        """
+        Балансировка классов для равномерного распределения.
+        """
+        rng = np.random.default_rng(random_state)
+        class_counts = df['class_label'].value_counts()
+
+        if strategy == 'oversample':
+            target_size = class_counts.max()
+        elif strategy == 'undersample':
+            target_size = class_counts.min()
+        elif strategy == 'fixed':
+            target_size = int(class_counts.median())
+        else:
+            raise ValueError(f"Unknown strategy: {strategy}")
+
+        balanced_parts = []
+        for cls, cnt in class_counts.items():
+            cls_df = df[df['class_label'] == cls]
+            if cnt >= target_size:
+                balanced_parts.append(cls_df.sample(n=target_size, random_state=random_state))
+            else:
+                extra = cls_df.sample(n=target_size - cnt, replace=True, random_state=random_state)
+                balanced_parts.append(pd.concat([cls_df, extra], ignore_index=True))
+
+        df_balanced = pd.concat(balanced_parts, ignore_index=True)
+        df_balanced = df_balanced.sample(frac=1, random_state=random_state).reset_index(drop=True)
+
+        logger.info(f"Балансировка ({strategy}): целевой размер = {target_size}, "
+                    f"итого = {len(df_balanced)} записей")
+        logger.info(f"Новое распределение:\n{df_balanced['class_label'].value_counts().sort_index()}")
+
+        return df_balanced
+
+    def plot_sample_signals_by_class(self, df_labeled: pd.DataFrame, raw_dir: str, output_dir: str, max_samples):
         logger.info(f"Сохранение графиков сигналов (макс. {max_samples} на класс) в {output_dir}...")
         os.makedirs(output_dir, exist_ok=True)
         
@@ -1014,14 +1007,28 @@ if __name__ == "__main__":
     
     if len(df_features) > 0:
         df_labeled = extractor.auto_label_features(df_features)
+        df_balanced = extractor.balance_classes(df_labeled, strategy='oversample')
+
         final_output_csv = os.path.join(processed_dir, 'real_features_auto_labeled.csv')
-        df_labeled.to_csv(final_output_csv, sep=';', index=False)
-        print(f"\nРазмеченный датасет сохранен в: {final_output_csv}")
+        df_balanced.to_csv(final_output_csv, sep=';', index=False)
+        print(f"\nРазмеченный и сбалансированный датасет сохранен в: {final_output_csv}")
+
+        print("\nДиагностика")
+        df_sample = df_balanced[(df_balanced['archive'] == 'truedata_100926.zip') & (df_balanced['episode'] == 0) & (df_balanced['part'] == 9)]
+        depth = df_sample['comp_max_deviation_depth'].iloc[0]
+        rms = df_sample['sin_RMS'].iloc[0]
+        cv = df_sample['sin_rms_cv'].iloc[0]
+
+        threshold = max(0.10, df_balanced['comp_max_deviation_depth'].median() * 1.3)
+            
+        print(f"comp_max_deviation_depth: {depth:.4f} (порог: {threshold:.4f})")
+        print(f"sin_RMS: {rms:.4f}, sin_rms_cv: {cv:.4f}")
+
         print("\nРаспределение классов в датасете:")
-        print(df_labeled['class_label'].value_counts().sort_index())
+        print(df_balanced['class_label'].value_counts().sort_index())
 
         plots_output_dir = os.path.join(base_dir, 'outputs', 'real_signals')
-        extractor.plot_sample_signals_by_class(df_labeled, raw_dir, plots_output_dir, max_samples=10)
+        extractor.plot_sample_signals_by_class(df_balanced, raw_dir, plots_output_dir, max_samples=50)
 
         thresholds_info = {
             'thd_high': 10.0, 'rms_low': 0.25, 'phase_deviation': 15.0, 'ellipticity_low': 0.75,

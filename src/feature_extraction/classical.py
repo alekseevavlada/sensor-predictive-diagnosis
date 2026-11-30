@@ -49,14 +49,18 @@ class ClassicalFeatureExtractor:
         self.phase = 2 * np.pi * self.f_sig * self.t
         self.sin_lut, self.cos_lut, self.lut_theta = self._generate_lut()
 
-        # Расширенная карта соответствия имен признаков реальных данных синтетическим
         self.real_to_synthetic_feature_map = {
+            # Spectral
+            'sin_DC_level': 'dc_level_sin',
+            'cos_DC_level': 'dc_level_cos',
             'sin_THD_percent': 'thd_sin_percent',
             'cos_THD_percent': 'thd_cos_percent',
             'sin_THD_dB': 'thd_sin_db',
             'cos_THD_dB': 'thd_cos_db',
-            'sin_DC_level': 'dc_level_sin',
-            'cos_DC_level': 'dc_level_cos',
+            'sin_SNR_dB': 'snr_sin_db',               
+            'cos_SNR_dB': 'snr_cos_db',
+            'sin_H1_amplitude': 'amplitude_h1_sin',
+            'cos_H1_amplitude': 'amplitude_h1_cos',
             'sin_H2_amplitude': 'amplitude_h2_sin',
             'cos_H2_amplitude': 'amplitude_h2_cos',
             'sin_H3_amplitude': 'amplitude_h3_sin',
@@ -66,12 +70,63 @@ class ClassicalFeatureExtractor:
             'sin_H5_amplitude': 'amplitude_h5_sin',
             'cos_H5_amplitude': 'amplitude_h5_cos',
             
-            # Time Domain 
+            # Time Domain
+            'sin_mean': 'sin_mean',
+            'cos_mean': 'cos_mean',
+            'sin_std': 'sin_std',
+            'cos_std': 'cos_std',
+            'sin_variance': 'sin_variance',
+            'cos_variance': 'cos_variance',
+            'sin_skewness': 'sin_skewness',
+            'cos_skewness': 'cos_skewness',
+            'sin_kurtosis': 'sin_kurtosis',
+            'cos_kurtosis': 'cos_kurtosis',
             'sin_RMS': 'sin_rms',
             'cos_RMS': 'cos_rms',
+            'sin_crest_factor': 'sin_crest_factor',
+            'cos_crest_factor': 'cos_crest_factor',
+            'sin_zero_crossing_rate': 'sin_zero_crossing_rate',
+            'cos_zero_crossing_rate': 'cos_zero_crossing_rate',
+            'sin_envelope_mean': 'sin_envelope_mean',
+            'cos_envelope_mean': 'cos_envelope_mean',
+            'sin_envelope_std': 'sin_envelope_std',
+            'cos_envelope_std': 'cos_envelope_std',
+            'sin_envelope_max': 'sin_envelope_max',
+            'cos_envelope_max': 'cos_envelope_max',
+            'sin_envelope_min': 'sin_envelope_min',
+            'cos_envelope_min': 'cos_envelope_min',
+            'sin_envelope_variance': 'sin_envelope_variance',
+            'cos_envelope_variance': 'cos_envelope_variance',
+            
+            # Stability (Real data specific)
+            'sin_thd_cv': 'sin_thd_cv',
+            'cos_thd_cv': 'cos_thd_cv',
+            'sin_rms_cv': 'sin_rms_cv',
+            'cos_rms_cv': 'cos_rms_cv',
             
             # Ellipse
+            'ellipse_center_x': 'ellipse_center_x',
+            'ellipse_center_y': 'ellipse_center_y',
+            'ellipse_rotation_angle_rad': 'ellipse_rotation_angle_rad',
             'ellipse_rotation_angle_deg': 'ellipse_rotation_deg',
+            'ellipse_ellipticity': 'ellipse_ellipticity',
+            'ellipse_phase_shift_rad': 'ellipse_phase_shift_rad',
+            'ellipse_phase_shift_deg': 'ellipse_phase_shift_deg',
+            'ellipse_area': 'ellipse_area',
+            'ellipse_perimeter': 'ellipse_perimeter',
+            'ellipse_fitting_quality': 'ellipse_fitting_quality',
+            'ellipse_amplitude_modulation': 'ellipse_amplitude_modulation',
+            'ellipse_semi_major': 'ellipse_semi_major', 
+            'ellipse_semi_minor': 'ellipse_semi_minor',
+            
+            # Cross / Other
+            'cross_correlation': 'cross_correlation',
+            'amplitude_ratio': 'amplitude_ratio',
+            'phase_orthogonality_error': 'phase_orthogonality_error',
+            
+            # Contamination / Deviation
+            'comp_max_deviation_depth': 'comp_max_deviation_depth',
+            'comp_max_deviation_duration_periods': 'comp_max_deviation_duration_periods',
         }
 
     def _find_config(self) -> str:
@@ -627,11 +682,9 @@ class ClassicalFeatureExtractor:
             
             print(f"[ClassicalExtractor] Loading pre-extracted real features from: {csv_path}")
             df = pd.read_csv(csv_path, sep=';')
-            
-            # Гармонизация имен признаков
+
             df.rename(columns=self.real_to_synthetic_feature_map, inplace=True)
-            
-            # Ожидаемый список признаков 
+
             expected_features = [
                 'thd_sin_percent', 'thd_cos_percent', 'thd_sin_db', 'thd_cos_db',
                 'snr_sin_db', 'snr_cos_db', 'sinad_sin_db', 'sinad_cos_db',
@@ -656,15 +709,19 @@ class ClassicalFeatureExtractor:
                 'ellipse_rotation_angle_rad', 'ellipse_rotation_deg',
                 'ellipse_phase_shift_rad', 'ellipse_phase_shift_deg',
                 'ellipse_ellipticity', 'ellipse_area', 'ellipse_perimeter',
-                'ellipse_rms_residual', 'ellipse_fitting_quality', 'ellipse_amplitude_modulation'
+                'ellipse_rms_residual', 'ellipse_fitting_quality', 'ellipse_amplitude_modulation',
+                'sin_thd_cv', 'cos_thd_cv', 'sin_rms_cv', 'cos_rms_cv',
+                'phase_orthogonality_error',
+                'comp_max_deviation_depth', 'comp_max_deviation_duration_periods'
             ]
             
-            # Добавляем отсутствующие колонки со значением 0, чтобы не ломать ML-модели
             for col in expected_features:
                 if col not in df.columns:
                     df[col] = 0.0
-            
-            # Формируем финальный набор признаков строго в ожидаемом порядке
+                    
+            df = df.replace([np.inf, -np.inf], np.nan)
+            df = df.fillna(0.0)
+
             feature_cols = [col for col in expected_features if col in df.columns]
             self.feature_names = feature_cols
             X = df[feature_cols].values
