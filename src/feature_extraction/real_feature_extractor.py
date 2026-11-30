@@ -6,7 +6,8 @@ import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
 from scipy import stats
-from scipy.signal import butter, hilbert, sosfiltfilt
+from scipy.ndimage import maximum_filter1d, uniform_filter1d
+from scipy.signal import butter, find_peaks, hilbert, sosfiltfilt
 from scipy.fft import fft, fftfreq
 from sklearn.decomposition import PCA
 from sklearn.impute import SimpleImputer
@@ -523,6 +524,65 @@ class RealFeatureExtractor:
     def _runs(mask: np.ndarray) -> np.ndarray:
         return np.flatnonzero(np.diff(np.r_[False, mask, False])).reshape(-1, 2)
 
+    @staticmethod
+    def extract_envelope_features(depth: np.ndarray) -> Dict[str, float]:
+        """Измерения формы огибающей до порогов и отбраковки событий авторазметкой."""
+        observed = np.nan_to_num(depth, nan=0.0)
+        depressions = np.maximum(observed, 0.0)
+        peak = depressions.max(axis=1)
+        side = int(np.argmax(peak))
+        p98 = np.quantile(depressions, 0.98, axis=1)
+        features = {}
+        for duration in (1, 3, 9, 17):
+            averaged = uniform_filter1d(depressions, size=duration, axis=1, mode='nearest')
+            nearby_mirror = maximum_filter1d(averaged[::-1], size=25, axis=1, mode='nearest')
+            global_mirror = averaged[::-1].max(axis=1, keepdims=True)
+            features[f'env_local_{duration}'] = float(max(0.0, (averaged - 0.8 * nearby_mirror).max()))
+            features[f'env_global_{duration}'] = float(max(0.0, (averaged - 0.65 * global_mirror).max()))
+
+        peaks = [find_peaks(trace, height=0, prominence=6, width=(None, None)) for trace in observed]
+        candidates = [(0.0, 0.0, 0.0, 0.0, 0.0)]
+        for polarity, (positions, attributes) in enumerate(peaks):
+            heights = attributes['peak_heights']
+            widths = attributes['widths']
+            if not len(positions):
+                continue
+            opposite = peaks[1 - polarity][1]
+            nearby = maximum_filter1d(depressions[1 - polarity], size=25, mode='nearest')[positions]
+            distant = np.zeros(len(positions))
+            if opposite['widths'].size:
+                similarity = np.minimum(
+                    widths[:, None] / opposite['widths'],
+                    opposite['widths'] / widths[:, None],
+                )
+                distant = (similarity * opposite['peak_heights']).max(axis=1)
+            noise = np.median(np.abs(observed[polarity] - np.median(observed[polarity]))) * 1.4826
+            score = (
+                (heights - nearby).clip(min=0)
+                / (1 + (widths / 18) ** 4)
+                * (heights / (heights + 4 * noise + 1))
+                / (1 + distant / (heights + 1))
+            )
+            best = int(np.argmax(score))
+            height = heights[best]
+            candidates.append((score[best], height, widths[best], nearby[best], distant[best]))
+
+        score, height, width, nearby, distant = max(candidates)
+        features.update({
+            'env_peak': float(peak[side]),
+            'env_opposite': float(peak[1 - side]),
+            'env_p98': float(p98[side]),
+            'env_opposite_p98': float(p98[1 - side]),
+            'env_repeat_fraction': float(np.mean(observed[side] >= 0.5 * peak[side])) if peak[side] else 0.0,
+            'env_peak_count': int((peaks[side][1]['peak_heights'] >= 0.5 * peak[side]).sum()),
+            'env_candidate_score': float(score),
+            'env_candidate_height': float(height),
+            'env_candidate_width': float(width),
+            'env_candidate_nearby_mirror': float(nearby),
+            'env_candidate_distant_mirror': float(distant),
+        })
+        return features
+
     def extract_period_features(self, signal: np.ndarray) -> Dict[str, float]:
         """Измеряет полуразмах и локальные просадки в отсчётах АЦП."""
         empty = {'amplitude_adc': np.nan, 'dip_depth_adc': np.nan, 'dip_periods': np.nan}
@@ -614,7 +674,10 @@ class RealFeatureExtractor:
                     best_depth = peak_depth
                     best_duration = duration
 
-        return {'amplitude_adc': amplitude, 'dip_depth_adc': best_depth, 'dip_periods': best_duration}
+        return {
+            'amplitude_adc': amplitude, 'dip_depth_adc': best_depth, 'dip_periods': best_duration,
+            **self.extract_envelope_features(depth),
+        }
 
     def extract_elliptical_features(self, sin_signal: np.ndarray, cos_signal: np.ndarray, prefix: str = '') -> Dict[str, float]:
         features = {}
