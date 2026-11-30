@@ -20,9 +20,9 @@
     "Contamination": 123
   },
   "baseline_holdout_f1_at_0_5": {
-    "Random Forest": 0.20689655172413793,
+    "Random Forest": 0.17956656346749225,
     "SVC": 0.18811881188118812,
-    "XGBoost": 0.016
+    "XGBoost": 0.016129032258064516
   },
   "training_trials": [
     {
@@ -34,7 +34,7 @@
     {
       "model": "Logistic Regression (C=0.1)",
       "feature_set": "envelopes_and_classical",
-      "threshold": 0.5628276908877993,
+      "threshold": 0.5628276908876706,
       "oof_f1": 0.4057724957555178
     },
     {
@@ -52,8 +52,8 @@
     {
       "model": "Logistic Regression (C=1)",
       "feature_set": "envelopes_and_classical",
-      "threshold": 0.676494909173686,
-      "oof_f1": 0.4068479355488419
+      "threshold": 0.6743267909846916,
+      "oof_f1": 0.40521564694082246
     },
     {
       "model": "Logistic Regression (C=1)",
@@ -106,8 +106,8 @@
     {
       "model": "Extra Trees",
       "feature_set": "envelopes_and_classical",
-      "threshold": 0.3203613972217618,
-      "oof_f1": 0.5141388174807198
+      "threshold": 0.30781073438951884,
+      "oof_f1": 0.5293383270911362
     },
     {
       "model": "Extra Trees",
@@ -124,8 +124,8 @@
     {
       "model": "XGBoost",
       "feature_set": "envelopes_and_classical",
-      "threshold": 0.20372547209262848,
-      "oof_f1": 0.5791855203619909
+      "threshold": 0.21641966700553894,
+      "oof_f1": 0.5806451612903226
     },
     {
       "model": "XGBoost",

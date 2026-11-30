@@ -269,8 +269,10 @@ class RealFeatureExtractor:
         }
         reference_amplitude = {1: 800.25, 3: 692.5, 4: 397.5, 5: 528.5, 7: 569.5, 9: 553.0}
         reference_amplitude.update({
-            int(channel): value for channel, value in overrides.get('reference_amplitude_adc', {}).items()
+            int(channel): float(value) for channel, value in overrides.get('reference_amplitude_adc', {}).items()
         })
+        if any(not 0 < value <= self.config.adc_max / 2 for value in reference_amplitude.values()):
+            raise ValueError("reference_amplitude_adc задаёт полуразмах в пределах 0 < A <= adc_max / 2.")
         self.label_thresholds = {
             'amplitude_loss_sum_adc': 100,
             'amplitude_loss_component_adc': 50,
@@ -585,7 +587,10 @@ class RealFeatureExtractor:
 
     def extract_period_features(self, signal: np.ndarray) -> Dict[str, float]:
         """Измеряет полуразмах и локальные просадки в отсчётах АЦП."""
-        empty = {'amplitude_adc': np.nan, 'dip_depth_adc': np.nan, 'dip_periods': np.nan}
+        empty = {
+            'amplitude_adc': np.nan, 'lower_envelope_adc': np.nan, 'upper_envelope_adc': np.nan,
+            'dip_depth_adc': np.nan, 'dip_periods': np.nan,
+        }
         if len(signal) < max(22, self.config.fs / self.config.f_sig * 10):
             return empty
 
@@ -675,7 +680,10 @@ class RealFeatureExtractor:
                     best_duration = duration
 
         return {
-            'amplitude_adc': amplitude, 'dip_depth_adc': best_depth, 'dip_periods': best_duration,
+            'amplitude_adc': amplitude,
+            'lower_envelope_adc': float(np.median(lower[valid])),
+            'upper_envelope_adc': float(np.median(upper[valid])),
+            'dip_depth_adc': best_depth, 'dip_periods': best_duration,
             **self.extract_envelope_features(depth),
         }
 
@@ -933,6 +941,29 @@ class RealFeatureExtractor:
                     'defect_counts': {defect: int(count) for defect, count in changed.sum().items()},
                     'combined_rows': int(changed.sum(axis=1).gt(1).sum()),
                 })
+        amplitude_checks = {}
+        valid_rows = scores['phase_deviation_deg'].notna()
+        for channel in self.DIAGNOSTIC_CHANNELS:
+            columns = [f'ch{channel}_{name}' for name in ('amplitude_adc', 'lower_envelope_adc', 'upper_envelope_adc')]
+            measurements = df_labeled.loc[valid_rows].reindex(columns=columns).apply(pd.to_numeric, errors='coerce')
+            amplitudes = measurements[columns[0]].where(lambda values: np.isfinite(values) & values.gt(0))
+            reference = thresholds['reference_amplitude_adc'][channel]
+            loss_threshold = thresholds[
+                'amplitude_loss_sum_adc' if channel in self.SUM_CHANNELS else 'amplitude_loss_component_adc'
+            ]
+            drops = reference - amplitudes
+            amplitude_checks[str(channel)] = {
+                'reference_half_range_adc': reference,
+                'loss_threshold_adc': loss_threshold,
+                'median_half_range_adc': float(amplitudes.median()) if amplitudes.notna().any() else None,
+                'max_drop_adc': float(drops.max()) if drops.notna().any() else None,
+                'rows_above_loss_threshold': int(drops.ge(loss_threshold).sum()),
+                **{
+                    name: float(values.median())
+                    for name, column in zip(('median_lower_adc', 'median_upper_adc'), columns[1:])
+                    if not (values := measurements[column].dropna()).empty
+                },
+            }
         rejected = df_labeled.get('adc_outlier_channels', pd.Series('', index=df_labeled.index))
         outlier_records = df_labeled.reindex(
             columns=['archive', 'episode', 'part', 'adc_outlier_channels', 'adc_outlier_span_adc']
@@ -940,6 +971,7 @@ class RealFeatureExtractor:
         return {
             'class_counts': {str(cls): int(counts.get(cls, 0)) for cls in range(15)},
             'unlabeled_rows': int(counts.get(-1, 0)),
+            'amplitude_by_channel': amplitude_checks,
             'adc_outliers': outlier_records.loc[rejected.fillna('').ne('')].to_dict(orient='records'),
             'defect_counts': {defect: int(count) for defect, count in flags.sum().items()},
             'cooccurrence_counts': (flags.astype(int).T @ flags.astype(int)).to_dict(),
@@ -1115,7 +1147,9 @@ def select_real_model_features(df: pd.DataFrame) -> pd.DataFrame:
         'sin_SNR_dB', 'cos_SNR_dB', 'sin_noise_to_signal_ratio', 'cos_noise_to_signal_ratio',
         'ellipse_phase_shift_rad', 'ellipse_phase_shift_deg', 'phase_orthogonality_error',
     }
-    rule_columns = re.compile(r'^(?:ch\d+_(?:amplitude_adc|dip_.*)|comp_.*deviation.*)$')
+    rule_columns = re.compile(
+        r'^(?:ch\d+_(?:amplitude_adc|(?:lower|upper)_envelope_adc|dip_.*)|comp_.*deviation.*)$'
+    )
     columns = [
         name for name in df.select_dtypes(include='number').columns
         if name not in excluded and not rule_columns.fullmatch(name)
@@ -1244,7 +1278,7 @@ if __name__ == "__main__":
     with open(os.path.join(processed_dir, 'threshold_diagnostics.json'), 'w', encoding='utf-8') as f:
         json.dump(threshold_report, f, indent=2)
 
-    projection, pca_report = pca_diagnostics(df_train, extractor)
+    projection, pca_report = pca_diagnostics(df_train)
     class_names = {cls: info['name'] for cls, info in config.get('defect_classes', {}).items()}
     if not projection.empty:
         projection.to_csv(os.path.join(processed_dir, 'pca_projection.csv'), sep=';', index=False)
