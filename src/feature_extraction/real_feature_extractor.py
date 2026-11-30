@@ -8,6 +8,10 @@ import matplotlib.pyplot as plt
 from scipy import stats
 from scipy.signal import butter, hilbert, sosfiltfilt
 from scipy.fft import fft, fftfreq
+from sklearn.decomposition import PCA
+from sklearn.impute import SimpleImputer
+from sklearn.metrics import silhouette_samples
+from sklearn.preprocessing import StandardScaler
 from typing import Dict, Iterator, List, Optional, Tuple
 from dataclasses import dataclass
 from pathlib import Path
@@ -252,13 +256,16 @@ class RealFeatureExtractor:
     COMPONENT_PAIRS = {'5+9': (5, 9), '4+7': (4, 7)}
     DIAGNOSTIC_CHANNELS = (1, 3, 4, 5, 7, 9)
 
-    def __init__(self, config: SignalConfig = None, feature_config: Dict = None):
+    def __init__(self, config: SignalConfig = None, feature_config: Dict = None, label_config: Dict = None):
         self.config = config or SignalConfig()
         self.feature_config = feature_config or {}
         self.parser = RealSignalParser(config)
         self.direction_detector = RotationDirectionDetector()
         # Опорные амплитуды — медианы полуразмаха в штатных сериях truedata.
-        overrides = self.feature_config.get('real', {}).get('auto_label', {})
+        overrides = {
+            **self.feature_config.get('real', {}).get('auto_label', {}),
+            **(label_config or {}),
+        }
         reference_amplitude = {1: 800.25, 3: 692.5, 4: 397.5, 5: 528.5, 7: 569.5, 9: 553.0}
         reference_amplitude.update({
             int(channel): value for channel, value in overrides.get('reference_amplitude_adc', {}).items()
@@ -268,7 +275,8 @@ class RealFeatureExtractor:
             'amplitude_loss_component_adc': 50,
             'contamination_min_depth_adc': 80,
             'contamination_max_periods': 20,
-            'contamination_symmetry_gap_periods': 4,
+            'contamination_symmetry_gap_periods': 8,
+            'contamination_symmetry_ratio': 0.35,
             'noise_snr_db': 15.0,
             'phase_deviation_deg': 5.0,
             **overrides,
@@ -544,32 +552,43 @@ class RealFeatureExtractor:
         mad = np.nanmedian(np.abs(depth - np.nanmedian(depth, axis=1, keepdims=True)), axis=1)
         min_depth = max(self.label_thresholds['contamination_min_depth_adc'], 0.075 * amplitude)
         cutoff = np.maximum(min_depth, 6 * 1.4826 * mad)
-        events = [self._runs(side_depth >= limit) for side_depth, limit in zip(depth, cutoff)]
+        mirror_ratio = self.label_thresholds['contamination_symmetry_ratio']
 
         best_depth = 0.0
         best_duration = 0
-        for side, own in enumerate(events):
-            spacing = np.diff(own[:, 0])
-            repeats = np.zeros(len(own), dtype=bool)
-            for i in np.flatnonzero((spacing[:-1] <= 2 * max_periods) & (np.abs(np.diff(spacing)) <= 1)):
-                repeats[i:i + 3] = True
-            for (start, end), periodic in zip(own, repeats):
+        for side, side_depth in enumerate(depth):
+            for first, last in self._runs(side_depth >= cutoff[side]):
+                peak = first + np.argmax(side_depth[first:last])
+                peak_depth = float(side_depth[peak])
+
+                # Измеряем всю просадку до возврата огибающей, включая её более мелкие края.
+                above = side_depth >= max(min_depth / 3, 0.40 * peak_depth)
+                above[1:-1] |= above[:-2] & above[2:] & valid[1:-1]
+                runs = self._runs(above)
+                event = np.searchsorted(runs[:, 1], peak, side='right')
+                start, end = runs[event]
                 duration = end - start
-                if periodic or duration > max_periods or start == 0 or end == len(valid):
+                if duration > max_periods or start == 0 or end == len(valid):
                     continue
                 if not (valid[start - 1] and valid[end]):
                     continue
-                local_depth = depth[side, start:end]
-                max_depth = float(local_depth.max())
-                # Близкая зеркальная просадка может оказаться чуть ниже основного порога.
+
+                # Слабые повторения тоже учитываем, даже если они не пересекли порог запуска.
+                spacing = np.diff(runs[:, 0])
+                repeats = np.flatnonzero(
+                    (spacing[:-1] <= 2 * max_periods) & (np.abs(np.diff(spacing)) <= 1)
+                )
+                if ((repeats <= event) & (event <= repeats + 2)).any():
+                    continue
+
                 opposite = depth[1 - side, max(0, start - gap):end + gap]
-                if (opposite >= max(0.75 * cutoff[1 - side], 0.60 * max_depth)).any():
+                if (opposite >= mirror_ratio * peak_depth).any():
                     continue
                 # Сдвиг нуля перемещает оба экстремума в одну сторону.
-                if np.median(depth[1 - side, start:end]) < -0.65 * np.median(local_depth):
+                if np.median(depth[1 - side, start:end]) < -0.65 * np.median(side_depth[start:end]):
                     continue
-                if max_depth > best_depth:
-                    best_depth = max_depth
+                if peak_depth > best_depth:
+                    best_depth = peak_depth
                     best_duration = duration
 
         return {'amplitude_adc': amplitude, 'dip_depth_adc': best_depth, 'dip_periods': best_duration}
@@ -735,6 +754,101 @@ class RealFeatureExtractor:
         
         return df
 
+    def _defect_scores(self, df_features: pd.DataFrame) -> pd.DataFrame:
+        thresholds = self.label_thresholds
+        channels = self.DIAGNOSTIC_CHANNELS
+        amplitude_columns = [f'ch{channel}_amplitude_adc' for channel in channels]
+        depth_columns = [f'ch{channel}_dip_depth_adc' for channel in channels]
+        period_columns = [f'ch{channel}_dip_periods' for channel in channels]
+        snr = ['sin_SNR_dB', 'cos_SNR_dB']
+        phase = 'ellipse_phase_shift_deg'
+        primary = [
+            f'ch{channel}_{name}'
+            for channel in self.SUM_CHANNELS
+            for name in ('amplitude_adc', 'dip_depth_adc', 'dip_periods')
+        ]
+        if not set(primary).issubset(df_features):
+            logger.warning("В таблице нет признаков по периодам. Пересчитайте признаки из raw.")
+
+        measures = (
+            df_features.reindex(columns=snr + [phase] + amplitude_columns + depth_columns + period_columns)
+            .apply(pd.to_numeric, errors='coerce').astype('float64')
+        )
+        amplitudes = measures[amplitude_columns].set_axis(channels, axis=1)
+        valid = (
+            np.isfinite(measures[snr + [phase] + primary]).all(axis=1)
+            & measures[phase].abs().le(180.0)
+            & amplitudes[list(self.SUM_CHANNELS)].gt(0).all(axis=1)
+        )
+        depths = measures[depth_columns].set_axis(channels, axis=1)
+        periods = measures[period_columns].set_axis(channels, axis=1)
+        dip_depth = depths.where(
+            np.isfinite(depths) & periods.ge(1) & periods.le(thresholds['contamination_max_periods'])
+        ).max(axis=1).fillna(0.0)
+        amplitude_drop = pd.Series(thresholds['reference_amplitude_adc']) - amplitudes.where(
+            np.isfinite(amplitudes) & amplitudes.gt(0)
+        )
+        components = [channel for channel in channels if channel not in self.SUM_CHANNELS]
+        return pd.DataFrame({
+            'contamination_min_depth_adc': dip_depth,
+            'amplitude_loss_sum_adc': amplitude_drop[list(self.SUM_CHANNELS)].max(axis=1),
+            'amplitude_loss_component_adc': amplitude_drop[components].max(axis=1),
+            'noise_snr_db': measures[snr].max(axis=1),
+            'phase_deviation_deg': (measures[phase].abs() - 90.0).abs(),
+        }).where(valid)
+
+    @staticmethod
+    def _defect_flags(scores: pd.DataFrame, thresholds: Dict) -> pd.DataFrame:
+        return pd.DataFrame({
+            'contamination': (
+                scores['contamination_min_depth_adc'].gt(0)
+                & scores['contamination_min_depth_adc'].ge(thresholds['contamination_min_depth_adc'])
+            ),
+            'amplitude_loss': (
+                scores['amplitude_loss_sum_adc'].ge(thresholds['amplitude_loss_sum_adc'])
+                | scores['amplitude_loss_component_adc'].ge(thresholds['amplitude_loss_component_adc'])
+            ),
+            'noise': scores['noise_snr_db'].lt(thresholds['noise_snr_db']),
+            'phase_imbalance': scores['phase_deviation_deg'].gt(thresholds['phase_deviation_deg']),
+        })
+
+    def threshold_diagnostics(self, df_labeled: pd.DataFrame) -> Dict:
+        """Показывает, какие признаки пересекли пороги и где они пересеклись вместе."""
+        scores = self._defect_scores(df_labeled)
+        thresholds = self.label_thresholds
+        flags = self._defect_flags(scores, thresholds)
+        counts = df_labeled['class_label'].value_counts()
+        sensitivity = {}
+        steps = {
+            'contamination_min_depth_adc': (20, 40),
+            'amplitude_loss_sum_adc': (-25, 25),
+            'amplitude_loss_component_adc': (-10, 10),
+            'noise_snr_db': (-3, 3),
+            'phase_deviation_deg': (-2, 2),
+        }
+        for name, offsets in steps.items():
+            sensitivity[name] = []
+            for offset in offsets:
+                candidate = max(0, thresholds[name] + offset)
+                changed = self._defect_flags(scores, {**thresholds, name: candidate})
+                sensitivity[name].append({
+                    'threshold': candidate,
+                    'defect_counts': {defect: int(count) for defect, count in changed.sum().items()},
+                    'combined_rows': int(changed.sum(axis=1).gt(1).sum()),
+                })
+        return {
+            'class_counts': {str(cls): int(counts.get(cls, 0)) for cls in range(15)},
+            'unlabeled_rows': int(counts.get(-1, 0)),
+            'defect_counts': {defect: int(count) for defect, count in flags.sum().items()},
+            'cooccurrence_counts': (flags.astype(int).T @ flags.astype(int)).to_dict(),
+            'observed_scores': {
+                name: {'min': float(values.min()), 'median': float(values.median()),
+                       'p99': float(values.quantile(0.99)), 'max': float(values.max())}
+                for name in scores if not (values := scores[name].dropna()).empty
+            },
+            'sensitivity_on_extracted_features': sensitivity,
+        }
+
     def auto_label_features(self, df_features: pd.DataFrame) -> pd.DataFrame:
         """Присваивает классы по измеренным признакам каждой части эпизода."""
         if df_features.empty:
@@ -742,52 +856,9 @@ class RealFeatureExtractor:
             return df_features
 
         thresholds = self.label_thresholds
-        amplitude_columns = [f'ch{channel}_amplitude_adc' for channel in self.DIAGNOSTIC_CHANNELS]
-        depth_columns = [f'ch{channel}_dip_depth_adc' for channel in self.DIAGNOSTIC_CHANNELS]
-        dip_columns = [f'ch{channel}_dip_periods' for channel in self.DIAGNOSTIC_CHANNELS]
-        required = ['sin_SNR_dB', 'cos_SNR_dB', 'ellipse_phase_shift_deg']
-        primary_adc = [
-            f'ch{channel}_{name}'
-            for channel in self.SUM_CHANNELS
-            for name in ('amplitude_adc', 'dip_depth_adc', 'dip_periods')
-        ]
-        if not set(primary_adc).issubset(df_features):
-            logger.warning("В таблице нет признаков по периодам. Пересчитайте признаки из raw.")
-
-        measures = (
-            df_features.reindex(columns=required + amplitude_columns + depth_columns + dip_columns)
-            .apply(pd.to_numeric, errors='coerce').astype('float64')
-        )
-        amplitudes = measures[amplitude_columns]
-        valid = (
-            np.isfinite(measures[required + primary_adc]).all(axis=1)
-            & measures['ellipse_phase_shift_deg'].abs().le(180.0)
-            & amplitudes[['ch1_amplitude_adc', 'ch3_amplitude_adc']].gt(0).all(axis=1)
-        )
-        depth = measures[depth_columns].set_axis(self.DIAGNOSTIC_CHANNELS, axis=1)
-        periods = measures[dip_columns].set_axis(self.DIAGNOSTIC_CHANNELS, axis=1)
-        dips = (
-            np.isfinite(depth) & depth.ge(thresholds['contamination_min_depth_adc'])
-            & periods.ge(1) & periods.le(thresholds['contamination_max_periods'])
-        )
-        reference = pd.Series({
-            f'ch{channel}_amplitude_adc': thresholds['reference_amplitude_adc'][channel]
-            for channel in self.DIAGNOSTIC_CHANNELS
-        })
-        min_loss = pd.Series({
-            f'ch{channel}_amplitude_adc': thresholds[
-                'amplitude_loss_sum_adc' if channel in self.SUM_CHANNELS else 'amplitude_loss_component_adc'
-            ]
-            for channel in self.DIAGNOSTIC_CHANNELS
-        })
-        loss = np.isfinite(amplitudes) & amplitudes.gt(0) & (reference - amplitudes).ge(min_loss)
-        phase_deviation = (measures['ellipse_phase_shift_deg'].abs() - 90.0).abs()
-        defects = pd.DataFrame({
-            'contamination': dips.any(axis=1),
-            'amplitude_loss': loss.any(axis=1),
-            'noise': measures[['sin_SNR_dB', 'cos_SNR_dB']].lt(thresholds['noise_snr_db']).all(axis=1),
-            'phase_imbalance': phase_deviation.gt(thresholds['phase_deviation_deg']),
-        })
+        scores = self._defect_scores(df_features)
+        defects = self._defect_flags(scores, thresholds)
+        valid = scores['phase_deviation_deg'].notna()
         logger.info("Пороги авторазметки: %s", thresholds)
 
         DEFECT_TO_CLASS = {
@@ -920,6 +991,64 @@ class RealFeatureExtractor:
                         plt.close()
 
 
+def select_real_model_features(df: pd.DataFrame) -> pd.DataFrame:
+    """Исключает метаданные и признаки, напрямую определяющие автоматические метки."""
+    excluded = {
+        'class_label', 'archive', 'episode', 'part', 'filename', 'signal_length',
+        'rotation_direction', 'sin_channel', 'cos_channel',
+        'sin_SNR_dB', 'cos_SNR_dB', 'sin_noise_to_signal_ratio', 'cos_noise_to_signal_ratio',
+        'ellipse_phase_shift_rad', 'ellipse_phase_shift_deg', 'phase_orthogonality_error',
+    }
+    rule_columns = re.compile(r'^(?:ch\d+_(?:amplitude_adc|dip_.*)|comp_.*deviation.*)$')
+    columns = [
+        name for name in df.select_dtypes(include='number').columns
+        if name not in excluded and not rule_columns.fullmatch(name)
+    ]
+    return df[columns].replace([np.inf, -np.inf], np.nan)
+
+
+def pca_diagnostics(df: pd.DataFrame) -> Tuple[pd.DataFrame, Dict]:
+    """Описательная проекция без идентификаторов и входов правил авторазметки."""
+    features = select_real_model_features(df)
+    features = features.loc[:, features.nunique() > 1]
+    if min(features.shape) < 2:
+        return pd.DataFrame(), {}
+    scaled = StandardScaler().fit_transform(SimpleImputer(strategy='median').fit_transform(features))
+    model = PCA(n_components=2, svd_solver='full')
+    coordinates = model.fit_transform(scaled)
+
+    columns = [name for name in ('archive', 'episode', 'part', 'class_label') if name in df]
+    projection = df[columns].copy()
+    projection[['PC1', 'PC2']] = coordinates
+    labels = projection['class_label']
+    counts = labels.value_counts().sort_index()
+    eligible = labels.isin(counts[counts >= 2].index)
+    silhouette = {str(cls): None for cls in counts.index}
+    if labels[eligible].nunique() >= 2:
+        values = silhouette_samples(coordinates[eligible], labels[eligible])
+        for cls, mean in pd.Series(values, index=labels[eligible].to_numpy()).groupby(level=0).mean().items():
+            silhouette[str(cls)] = float(mean)
+    return projection, {
+        'features': features.columns.tolist(),
+        'explained_variance_ratio': model.explained_variance_ratio_.tolist(),
+        'class_counts': {str(cls): int(count) for cls, count in counts.items()},
+        'silhouette_by_class': silhouette,
+    }
+
+
+def plot_pca_projection(projection: pd.DataFrame, report: Dict, class_names: Dict = None):
+    class_names = class_names or {}
+    fig, ax = plt.subplots(figsize=(9, 6), layout='constrained')
+    for cls, group in projection.groupby('class_label'):
+        ax.scatter(group['PC1'], group['PC2'], s=12 if cls == 0 else 24,
+                   alpha=0.25 if cls == 0 else 0.85, label=f'{class_names.get(cls, cls)} (n={len(group)})')
+    first, second = report['explained_variance_ratio']
+    ax.set(xlabel=f'PC1 ({first:.1%})', ylabel=f'PC2 ({second:.1%})', title='PCA признаков реальных сигналов')
+    ax.legend()
+    ax.grid(alpha=0.2)
+    return fig
+
+
 def load_config(config_path: str = None) -> Dict:
     """Загрузить конфигурацию из config.yaml"""
     if config_path is None:
@@ -955,12 +1084,10 @@ if __name__ == "__main__":
         normalize=True
     )
     
-    feature_config = config.get('features', {})
-    
-    extractor = RealFeatureExtractor(signal_config, feature_config)
-    
-    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     real_config = config.get('data', {}).get('real', {})
+    extractor = RealFeatureExtractor(signal_config, config.get('features'), real_config.get('auto_label'))
+
+    base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     raw_dir = real_config.get('raw_dir', 'data/real/raw')
     if not os.path.isabs(raw_dir):
         raw_dir = os.path.join(base_dir, raw_dir)
@@ -988,6 +1115,21 @@ if __name__ == "__main__":
 
     with open(os.path.join(processed_dir, 'auto_label_thresholds.json'), 'w', encoding='utf-8') as f:
         json.dump(df_labeled.attrs['auto_label_thresholds'], f, indent=2)
+
+    threshold_report = extractor.threshold_diagnostics(df_labeled)
+    with open(os.path.join(processed_dir, 'threshold_diagnostics.json'), 'w', encoding='utf-8') as f:
+        json.dump(threshold_report, f, indent=2)
+
+    projection, pca_report = pca_diagnostics(df_train)
+    class_names = {cls: info['name'] for cls, info in config.get('defect_classes', {}).items()}
+    if not projection.empty:
+        projection.to_csv(os.path.join(processed_dir, 'pca_projection.csv'), sep=';', index=False)
+        with open(os.path.join(processed_dir, 'pca_report.json'), 'w', encoding='utf-8') as f:
+            json.dump(pca_report, f, indent=2)
+        if config.get('output', {}).get('save_plots', True):
+            figure = plot_pca_projection(projection, pca_report, class_names)
+            figure.savefig(os.path.join(processed_dir, 'pca_projection.png'), dpi=160)
+            plt.close(figure)
 
     metadata = {
         'total_episodes': len(df_features),
