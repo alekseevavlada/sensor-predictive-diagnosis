@@ -771,8 +771,7 @@ class ClassicalFeatureExtractor:
         df_raw = df.copy()
     
         if self.normalize:
-            # Получаем список признаков (все числовые колонки кроме class_label и filename)
-            feature_cols = [c for c in df.columns if c not in ['class_label', 'filename', 'archive', 'episode', 'part']]
+            feature_cols = self.get_feature_names()
  
             scaler = StandardScaler() if self.norm_method == 'standard' else MinMaxScaler()
             X_scaled = scaler.fit_transform(df[feature_cols])
