@@ -8,9 +8,9 @@ import matplotlib.pyplot as plt
 from scipy import stats
 from scipy.signal import hilbert
 from scipy.fft import fft, fftfreq
-from typing import Dict, List, Tuple, Optional
+from typing import Dict, Iterator, List, Optional, Tuple
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import logging
 import yaml
 import json
@@ -51,14 +51,14 @@ class RealSignalParser:
         r'ADC_CH(?P<channels>\d+\+\d+)_PART(?P<part>\d+)_EP(?P<episode>\d+)\.bin',
         re.IGNORECASE
     )
+    FAT_DIRECTORY_ENTRY = re.compile(rb'AD~[0-9A-F]{5}BIN\x20\x00')
     
     def __init__(self, config: SignalConfig = None):
         self.config = config or SignalConfig()
         
     def discover_archives(self, raw_dir: str) -> List[Path]:
         raw_path = Path(raw_dir)
-        archives = sorted(raw_path.glob('truedata_*.zip'))
-        # archives = sorted(raw_path.glob('truedata_220926.zip'))
+        archives = sorted([*raw_path.glob('truedata_*.zip'), *raw_path.glob('dirtydata_*.zip')])
         logger.info(f"Найдено {len(archives)} архивов в {raw_dir}")
         return archives
 
@@ -83,65 +83,36 @@ class RealSignalParser:
         }
     
     def read_binary_file(self, zip_path: Path, filename: str) -> Tuple[np.ndarray, np.ndarray]:
-        with zipfile.ZipFile(zip_path, 'r') as zf:
-            with zf.open(filename) as f:
-                ba = f.read()
+        with zipfile.ZipFile(zip_path) as archive:
+            return self._decode_binary(archive.read(filename), filename)
 
-        if len(ba) < 11:
-            logger.warning(f"Файл {filename} слишком короткий: {len(ba)} байт")
-            return np.array([]), np.array([])
-        
-        try:
-            containsTs = ba[6] == 0 and ba[7] == 0
-            offset = 8 if containsTs else 0
-
-            samples_per_period = int(self.config.fs / self.config.f_sig) 
-            target_samples = 2048 * samples_per_period      
-
-            max_available = (len(ba) - offset) // 3
-            n_samples = min(target_samples, max_available)   
-
-            if n_samples < samples_per_period * 10:
-                 logger.warning(f"Файл {filename} содержит менее 10 периодов ({n_samples} сэмплов)")
-                 return np.array([]), np.array([])         
-
-            w1 = np.array([ba[x] + ((ba[x + 1] & 0x0F) * 256) 
-                        for x in range(offset, len(ba) - 2, 3)], dtype=np.float64)
-
-            w2 = np.array([((ba[x + 1] >> 4) + (ba[x + 2] * 16)) 
-                        for x in range(offset, len(ba) - 2, 3)], dtype=np.float64)
-
-            basename = os.path.basename(filename)
-            is_component_file = not ('CH1+3' in basename or 'CH14+15' in basename)
-
-            if 'EP0' in basename and 'PART0' in basename:
-                fig, ax = plt.subplots(figsize=(10, 4))
-                ax.plot(w1, linewidth=0.8)
-                ax.plot(w2, 'r', linewidth=0.8)
-
-                title_suffix = "Component Channel" if is_component_file else "Sum/Quadrature Channel"
-                ax.set_title(f"{title_suffix}: {basename}")
-
-                ax.set_xlabel("Samples")
-                ax.set_ylabel("ADC Value")
-                ax.grid(True, alpha=0.3)
-                fig.tight_layout()
-
-                save_name = basename.replace(".bin", ".png")
-                if is_component_file:
-                    save_name = f"COMP_{save_name}"
-                    
-                save_path = f'outputs/debug_{save_name}'
-                # fig.savefig(save_path, dpi=150)
-                plt.close(fig)
-                logger.info(f"График сохранен в {save_path}")
-            
-            return w1, w2
-            
-        except Exception as e:
-            logger.error(f"Ошибка распаковки {filename}: {e}")
+    def _decode_binary(self, data: bytes, filename: str) -> Tuple[np.ndarray, np.ndarray]:
+        if self.FAT_DIRECTORY_ENTRY.search(data):
+            logger.warning("В записи %s найдены данные каталога FAT", filename)
             return np.array([]), np.array([])
 
+        # В архивах встречаются записи без заголовка и с 8-байтным
+        # заголовком. Каждая пара 12-битных отсчётов занимает 3 байта.
+        remainder = len(data) % 3
+        if remainder == 0:
+            offset = 0
+        elif remainder == 2:
+            offset = 8
+        else:
+            logger.warning("Некорректный размер записи %s: %d байт", filename, len(data))
+            return np.array([]), np.array([])
+
+        samples_per_period = int(self.config.fs / self.config.f_sig)
+        n_samples = (len(data) - offset) // 3
+        if n_samples < samples_per_period * 10:
+            logger.warning("В записи %s меньше 10 периодов (%d отсчётов)", filename, n_samples)
+            return np.array([]), np.array([])
+
+        low, middle, high = np.frombuffer(data, dtype=np.uint8, offset=offset).reshape(-1, 3).T
+        low, middle, high = (channel.astype(np.uint16) for channel in (low, middle, high))
+        w1 = low | ((middle & 0x0F) << 8)
+        w2 = (middle >> 4) | (high << 4)
+        return w1.astype(np.float64), w2.astype(np.float64)
 
     def normalize_adc(self, data: np.ndarray) -> np.ndarray:
         if not self.config.normalize or len(data) == 0:
@@ -152,85 +123,80 @@ class RealSignalParser:
         return data_centered / 2047.5
     
     def load_episode(self, zip_path: Path, episode: int, part: int = 0) -> Dict[str, ChannelData]:
-        channels = {}
-        
-        with zipfile.ZipFile(zip_path, 'r') as zf:
-            for filename in zf.namelist():
+        with zipfile.ZipFile(zip_path) as archive:
+            entries = []
+            for filename in archive.namelist():
                 parsed = self.parse_filename(filename)
-                if parsed is None:
-                    continue
-                
-                if parsed['episode'] != episode or parsed['part'] != part:
-                    continue
+                if parsed and (parsed['episode'], parsed['part']) == (episode, part):
+                    entries.append((filename, parsed))
+            return self._load_channels(archive, entries)
 
-                w1, w2 = self.read_binary_file(zip_path, filename)
-
-                norm_w1 = self.normalize_adc(w1)
-                norm_w2 = self.normalize_adc(w2)
-
-                norm_w1 = np.real(norm_w1)
-                norm_w2 = np.real(norm_w2)
-
-                norm_w1 = np.nan_to_num(norm_w1, nan=0.0, posinf=1.0, neginf=-1.0)
-                norm_w2 = np.nan_to_num(norm_w2, nan=0.0, posinf=1.0, neginf=-1.0)
-                
-                channel = ChannelData(
-                    name=parsed['channels_str'],
-                    w1=w1,
-                    w2=w2,
-                    normalized_w1=norm_w1,
-                    normalized_w2=norm_w2,
-                    episode=episode,
-                    part=part
-                )
-                
-                if parsed['is_sum']:
-                    channels['sum'] = channel
-                elif parsed['is_quadrature']:
-                    channels['quadrature'] = channel
-                elif parsed['is_component']:
-                    if 'components' not in channels:
-                        channels['components'] = []
-                    channels['components'].append(channel)
-        
+    def _load_channels(self, archive: zipfile.ZipFile, entries: List[Tuple[str, Dict]]) -> Dict[str, ChannelData]:
+        channels = {}
+        for filename, parsed in entries:
+            w1, w2 = self._decode_binary(archive.read(filename), filename)
+            if not w1.size:
+                continue
+            channel = ChannelData(
+                name=parsed['channels_str'],
+                w1=w1,
+                w2=w2,
+                normalized_w1=self.normalize_adc(w1),
+                normalized_w2=self.normalize_adc(w2),
+                episode=parsed['episode'],
+                part=parsed['part'],
+            )
+            if parsed['is_sum']:
+                channels['sum'] = channel
+            elif parsed['is_quadrature']:
+                channels['quadrature'] = channel
+            else:
+                channels.setdefault('components', []).append(channel)
         return channels
-    
-    def load_all_episodes(self, zip_path: Path) -> List[Dict]:
-        episodes = {}
-        parsed_count = 0
-        
-        with zipfile.ZipFile(zip_path, 'r') as zf:
-            file_list = zf.namelist()
-            
-            for filename in file_list:
+
+    @staticmethod
+    def _recording_condition(zip_path: Path, filename: str) -> str:
+        # Имя каталога съёмки внутри ZIP сохраняется даже после переименования ZIP.
+        for directory in reversed(PurePosixPath(filename).parts[:-1]):
+            name = directory.casefold()
+            if name.startswith('dirtydata_'):
+                return 'contaminated'
+            if name.startswith('truedata_'):
+                return 'reference'
+        if zip_path.stem.casefold().startswith('dirtydata_'):
+            return 'contaminated'
+        return 'unknown'
+
+    def iter_episodes(self, zip_path: Path) -> Iterator[Dict]:
+        with zipfile.ZipFile(zip_path) as archive:
+            episodes = {}
+            for filename in archive.namelist():
                 parsed = self.parse_filename(filename)
                 if parsed:
-                    parsed_count += 1
                     key = (parsed['episode'], parsed['part'])
-                    if key not in episodes:
-                        episodes[key] = []
-                    episodes[key].append(parsed)
-        
-        if not episodes:
-            logger.warning(f"Не найдено файлов по шаблону в {zip_path.name}!")
-            logger.warning(f"Первые 10 файлов в архиве: {file_list[:10]}")
-            logger.warning(f"Всего файлов в архиве: {len(file_list)}")
-        else:
-            logger.info(f"Найдено {parsed_count} файлов в {zip_path.name}, "
-                    f"эпизодов: {len(episodes)}")
-        
-        results = []
-        for (episode, part), files in sorted(episodes.items()):
-            channels = self.load_episode(zip_path, episode, part)
-            if channels:
-                results.append({
-                    'episode': episode,
-                    'part': part,
-                    'channels': channels,
-                    'archive': zip_path.name
-                })
-        
-        return results
+                    episodes.setdefault(key, []).append((filename, parsed))
+
+            if not episodes:
+                logger.warning("В %s нет файлов ADC_CH", zip_path.name)
+                return
+            logger.info("Найдено %d частей эпизодов в %s", len(episodes), zip_path.name)
+
+            for (episode, part), entries in sorted(episodes.items()):
+                channels = self._load_channels(archive, entries)
+                if channels:
+                    sum_filename = next(
+                        (filename for filename, parsed in entries if parsed['is_sum']), ''
+                    )
+                    yield {
+                        'episode': episode,
+                        'part': part,
+                        'channels': channels,
+                        'archive': zip_path.name,
+                        'recording_condition': self._recording_condition(zip_path, sum_filename),
+                    }
+
+    def load_all_episodes(self, zip_path: Path) -> List[Dict]:
+        return list(self.iter_episodes(zip_path))
 
     def analyze_archive_structure(self, zip_path: Path) -> Dict:
         structure = {
@@ -688,15 +654,14 @@ class RealFeatureExtractor:
         
         features['cross_correlation'] = float(np.corrcoef(sin_signal, cos_signal)[0, 1])
         features['amplitude_ratio'] = float(np.std(sin_signal) / (np.std(cos_signal) + 1e-10))
-        features['phase_orthogonality_error'] = abs(features['ellipse_phase_shift_deg'] - 90.0)
+        features['phase_orthogonality_error'] = abs(abs(features['ellipse_phase_shift_deg']) - 90.0)
         return features
     
     def process_archive(self, zip_path: Path) -> List[Dict]:
         logger.info(f"Обработка архива: {zip_path.name}")
-        episodes = self.parser.load_all_episodes(zip_path)
         results = []
-        
-        for ep_data in episodes:
+
+        for ep_data in self.parser.iter_episodes(zip_path):
             channels = ep_data['channels']
             if 'sum' not in channels:
                 continue
@@ -729,7 +694,8 @@ class RealFeatureExtractor:
 
                 features['comp_max_deviation_depth'] = comp_max_deviation_depth
                 features['comp_max_deviation_duration_periods'] = comp_max_deviation_duration
-                features.update({'archive': ep_data['archive'], 'episode': ep_data['episode'], 'part': ep_data['part'], 
+                features.update({'archive': ep_data['archive'], 'episode': ep_data['episode'], 'part': ep_data['part'],
+                                 'recording_condition': ep_data['recording_condition'],
                                  'rotation_direction': direction, 'sin_channel': f"{sum_channel.name}_w1", 
                                  'cos_channel': f"{sum_channel.name}_w2", 'signal_length': len(sin_signal)})
                 results.append(features)
@@ -760,71 +726,69 @@ class RealFeatureExtractor:
         return df
 
     def auto_label_features(self, df_features: pd.DataFrame) -> pd.DataFrame:
-        """
-        Автоматическая разметка классов на основе физических моделей дефектов,
-        согласованных с src/generate_signals.py.
-        """
-        rms_median = df_features['sin_RMS'].median()
-        thd_50 = df_features['sin_THD_percent'].median()
-        snr_50 = df_features['sin_SNR_dB'].median()
-        phase_median = df_features['ellipse_phase_shift_deg'].median()
+        """Размечает реальные записи по условиям съёмки и измеренным признакам."""
+        if df_features.empty:
+            df_features['class_label'] = pd.Series(dtype='int64')
+            return df_features
 
-        logger.info(f"Базовые статистики:")
-        logger.info(f"  RMS  median = {rms_median:.3f}")
-        logger.info(f"  THD  median = {thd_50:.2f}%")
-        logger.info(f"  SNR  median = {snr_50:.1f} dB")
-        logger.info(f"  Phase median = {phase_median:.1f}°")
-
-        thd_contamination = max(5.0, thd_50 * 1.5)
-
-        rms_amplitude_loss = rms_median * 0.85
-
-        snr_noise = min(25.0, snr_50 * 0.7)
-
-        noise_ratio_threshold = df_features['sin_noise_to_signal_ratio'].quantile(0.75) * 1.2
-
-        phase_deviation = 5.0
-
+        # Уровни RMS калиброваны по медианам sin и cos в сериях truedata.
+        # Для другой калибровки задайте пороги в features.real.auto_label.
         thresholds = {
-            'thd_contamination': thd_contamination,
-            'rms_amplitude_loss': rms_amplitude_loss,
-            'snr_noise': snr_noise,
-            'noise_ratio': noise_ratio_threshold,
-            'phase_deviation': phase_deviation,
+            'reference_rms_sin': 0.276,
+            'reference_rms_cos': 0.228,
+            'amplitude_loss_ratio': 0.85,
+            'noise_snr_db': 15.0,
+            'phase_deviation_deg': 5.0,
+            'contamination_min_depth': 0.20,
+            'contamination_min_periods': 3,
         }
+        thresholds.update(self.feature_config.get('real', {}).get('auto_label', {}))
+        rms_min_sin = thresholds['reference_rms_sin'] * thresholds['amplitude_loss_ratio']
+        rms_min_cos = thresholds['reference_rms_cos'] * thresholds['amplitude_loss_ratio']
+        logger.info("Пороги авторазметки: %s", thresholds)
 
-        logger.info(f"Пороги дефектов:")
-        logger.info(f"  Contamination : THD > {thd_contamination:.2f}%")
-        logger.info(f"  Amplitude loss: RMS < {rms_amplitude_loss:.3f}")
-        logger.info(f"  Noise         : SNR < {snr_noise:.1f} dB И noise_ratio > {noise_ratio_threshold:.4f}")
-        logger.info(f"  Phase imbalance: |phase - 90°| > {phase_deviation:.1f}°")
+        required = ['sin_RMS', 'cos_RMS', 'sin_SNR_dB', 'cos_SNR_dB', 'ellipse_phase_shift_deg']
+        measures = (
+            df_features.reindex(columns=required).apply(pd.to_numeric, errors='coerce').astype('float64')
+        )
+        phase_deviation = (measures['ellipse_phase_shift_deg'].abs() - 90.0).abs()
+        valid = (
+            np.isfinite(measures).all(axis=1)
+            & measures[['sin_RMS', 'cos_RMS']].gt(0).all(axis=1)
+            & measures['ellipse_phase_shift_deg'].abs().le(180.0)
+        )
 
-        def detect_defects(row):
-            defects = []
+        # В старых таблицах без условий съёмки оцениваем просадки CH5+9.
+        # Глубина и длительность должны относиться к одному и тому же каналу.
+        prefixes = [
+            prefix for prefix in ('comp_5+9_w1_', 'comp_5+9_w2_')
+            if f'{prefix}max_deviation_depth' in df_features
+            and f'{prefix}max_deviation_duration_periods' in df_features
+        ]
+        aggregated = ['comp_max_deviation_depth', 'comp_max_deviation_duration_periods']
+        if not prefixes and all(column in df_features for column in aggregated):
+            prefixes = ['comp_']
 
-            depth = row.get('comp_max_deviation_depth', 0.0)
-            dur   = row.get('comp_max_deviation_duration_periods', 0.0)
-            if depth > 0.10 and 2 <= dur <= 15:
-                defects.append('contamination')
-
-            sin_rms, cos_rms = row.get('sin_RMS', 1.0), row.get('cos_RMS', 1.0)
-            if sin_rms < thresholds['rms_amplitude_loss'] and cos_rms < thresholds['rms_amplitude_loss']:
-                defects.append('amplitude_loss')
-
-            sin_snr = row.get('sin_SNR_dB', 100.0)
-            cos_snr = row.get('cos_SNR_dB', 100.0)
-            sin_nr = row.get('sin_noise_to_signal_ratio', 0.0)
-            cos_nr = row.get('cos_noise_to_signal_ratio', 0.0)
-            snr_bad = (sin_snr < thresholds['snr_noise']) and (cos_snr < thresholds['snr_noise'])
-            nr_bad = (sin_nr > thresholds['noise_ratio']) or (cos_nr > thresholds['noise_ratio'])
-            if snr_bad and nr_bad:
-                defects.append('noise')
-
-            phase_shift = row.get('ellipse_phase_shift_deg', 90.0)
-            if abs(abs(phase_shift) - 90.0) > thresholds['phase_deviation']:
-                defects.append('phase_imbalance')
-
-            return defects
+        has_dip = pd.Series(False, index=df_features.index)
+        for prefix in prefixes:
+            depth = pd.to_numeric(df_features[f'{prefix}max_deviation_depth'], errors='coerce')
+            duration = pd.to_numeric(df_features[f'{prefix}max_deviation_duration_periods'], errors='coerce')
+            has_dip |= (
+                np.isfinite(depth) & depth.ge(thresholds['contamination_min_depth'])
+                & np.isfinite(duration) & duration.ge(thresholds['contamination_min_periods'])
+            )
+        condition = df_features.get(
+            'recording_condition', pd.Series('unknown', index=df_features.index)
+        ).fillna('unknown')
+        defects = pd.DataFrame({
+            'contamination': condition.eq('contaminated') | (
+                ~condition.isin(['contaminated', 'reference']) & has_dip
+            ),
+            'amplitude_loss': measures['sin_RMS'].lt(rms_min_sin) & measures['cos_RMS'].lt(rms_min_cos),
+            # SNR и noise_to_signal_ratio вычисляются из одних и тех же мощностей.
+            'noise': measures[['sin_SNR_dB', 'cos_SNR_dB']].lt(thresholds['noise_snr_db']).all(axis=1),
+            'phase_imbalance': phase_deviation.gt(thresholds['phase_deviation_deg']),
+        })
 
         DEFECT_TO_CLASS = {
             frozenset():                                      0,   
@@ -844,10 +808,10 @@ class RealFeatureExtractor:
             frozenset({'amplitude_loss', 'noise', 'phase_imbalance'}):                14,
         }
 
-        df_features['class_label'] = df_features.apply(
-            lambda row: DEFECT_TO_CLASS.get(frozenset(detect_defects(row)), -1),
-            axis=1
-        )
+        df_features['class_label'] = defects.apply(
+            lambda row: DEFECT_TO_CLASS.get(frozenset(row.index[row]), -1), axis=1
+        ).where(valid, -1)
+        df_features.attrs['auto_label_thresholds'] = thresholds
 
         class_dist = df_features['class_label'].value_counts().sort_index()
         logger.info(f"Распределение классов после разметки:")
@@ -856,7 +820,7 @@ class RealFeatureExtractor:
 
         n_unlabeled = (df_features['class_label'] == -1).sum()
         if n_unlabeled > 0:
-            logger.warning(f"Не размечено (неизвестная комбинация): {n_unlabeled}")
+            logger.warning(f"Не размечено (недостаточно данных или неизвестная комбинация): {n_unlabeled}")
 
         return df_features
 
@@ -994,63 +958,54 @@ if __name__ == "__main__":
     extractor = RealFeatureExtractor(signal_config, feature_config)
     
     base_dir = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-    raw_dir = config.get('data', {}).get('real', {}).get('raw_dir', 'data/real/raw')
+    real_config = config.get('data', {}).get('real', {})
+    raw_dir = real_config.get('raw_dir', 'data/real/raw')
     if not os.path.isabs(raw_dir):
         raw_dir = os.path.join(base_dir, raw_dir)
     
-    processed_dir = config.get('data', {}).get('real', {}).get('processed_dir', 'data/real/processed')
+    processed_dir = real_config.get('processed_dir', 'data/real/processed')
     if not os.path.isabs(processed_dir):
         processed_dir = os.path.join(base_dir, processed_dir)
     
     output_csv = os.path.join(processed_dir, 'real_features.csv')
     df_features = extractor.process_directory(raw_dir, output_csv)
     
-    if len(df_features) > 0:
-        df_labeled = extractor.auto_label_features(df_features)
-        df_balanced = extractor.balance_classes(df_labeled, strategy='oversample')
+    if df_features.empty:
+        raise SystemExit("Нет пригодных записей. Проверьте содержимое архива и загрузку Git LFS.")
 
-        final_output_csv = os.path.join(processed_dir, 'real_features_auto_labeled.csv')
-        df_balanced.to_csv(final_output_csv, sep=';', index=False)
-        print(f"\nРазмеченный и сбалансированный датасет сохранен в: {final_output_csv}")
+    df_labeled = extractor.auto_label_features(df_features)
+    # Балансировка выполняется на обучающей части после разделения выборки.
+    df_train = df_labeled[df_labeled['class_label'] >= 0]
+    if df_train.empty:
+        raise SystemExit("Ни одной записи не удалось разметить.")
 
-        print("\nДиагностика")
-        df_sample = df_balanced[(df_balanced['archive'] == 'truedata_100926.zip') & (df_balanced['episode'] == 0) & (df_balanced['part'] == 9)]
-        depth = df_sample['comp_max_deviation_depth'].iloc[0]
-        rms = df_sample['sin_RMS'].iloc[0]
-        cv = df_sample['sin_rms_cv'].iloc[0]
+    features_filename = real_config.get('features_file', 'real_features_auto_labeled.csv')
+    final_output_csv = os.path.join(processed_dir, features_filename)
+    df_train.to_csv(final_output_csv, sep=';', index=False)
+    logger.info("Размеченные данные сохранены в %s (%d записей)", final_output_csv, len(df_train))
 
-        threshold = max(0.10, df_balanced['comp_max_deviation_depth'].median() * 1.3)
-            
-        print(f"comp_max_deviation_depth: {depth:.4f} (порог: {threshold:.4f})")
-        print(f"sin_RMS: {rms:.4f}, sin_rms_cv: {cv:.4f}")
+    with open(os.path.join(processed_dir, 'auto_label_thresholds.json'), 'w', encoding='utf-8') as f:
+        json.dump(df_labeled.attrs['auto_label_thresholds'], f, indent=2)
 
-        print("\nРаспределение классов в датасете:")
-        print(df_balanced['class_label'].value_counts().sort_index())
+    metadata = {
+        'total_episodes': len(df_features),
+        'total_features': df_features.shape[1] - 1,
+        'labeled_rows': len(df_train),
+        'archives_processed': df_features['archive'].nunique() if 'archive' in df_features.columns else 0,
+        'mean_thd_sin': float(df_features['sin_THD_percent'].mean()) if 'sin_THD_percent' in df_features.columns else 0,
+        'mean_ellipticity': float(df_features['ellipse_ellipticity'].mean()) if 'ellipse_ellipticity' in df_features.columns else 0,
+        'config': {
+            'fs': signal_config.fs,
+            'f_sig': signal_config.f_sig,
+            'raw_dir': raw_dir,
+            'processed_dir': processed_dir
+        }
+    }
 
+    with open(os.path.join(processed_dir, 'metadata.json'), 'w', encoding='utf-8') as f:
+        json.dump(metadata, f, indent=2, default=str)
+    print(f"\nМетаданные сохранены в {os.path.join(processed_dir, 'metadata.json')}")
+
+    if config.get('output', {}).get('save_plots', True):
         plots_output_dir = os.path.join(base_dir, 'outputs', 'real_signals')
-        extractor.plot_sample_signals_by_class(df_balanced, raw_dir, plots_output_dir, max_samples=50)
-
-        thresholds_info = {
-            'thd_high': 10.0, 'rms_low': 0.25, 'phase_deviation': 15.0, 'ellipticity_low': 0.75,
-            'noise_indicator': float(df_features[df_features['sin_THD_percent'] < 5.0]['sin_THD_percent'].quantile(0.9) * 2) if len(df_features[df_features['sin_THD_percent'] < 5.0]) > 0 else 8.0
-        }
-        with open(os.path.join(processed_dir, 'auto_label_thresholds.json'), 'w') as f:
-            json.dump(thresholds_info, f, indent=2)
-
-        metadata = {
-            'total_episodes': len(df_features),
-            'total_features': df_features.shape[1],
-            'archives_processed': df_features['archive'].nunique() if 'archive' in df_features.columns else 0,
-            'mean_thd_sin': float(df_features['sin_THD_percent'].mean()) if 'sin_THD_percent' in df_features.columns else 0,
-            'mean_ellipticity': float(df_features['ellipse_ellipticity'].mean()) if 'ellipse_ellipticity' in df_features.columns else 0,
-            'config': {
-                'fs': signal_config.fs,
-                'f_sig': signal_config.f_sig,
-                'raw_dir': raw_dir,
-                'processed_dir': processed_dir
-            }
-        }
-            
-        with open(os.path.join(processed_dir, 'metadata.json'), 'w', encoding='utf-8') as f:
-            json.dump(metadata, f, indent=2, default=str)
-        print(f"\nМетаданные сохранены в {os.path.join(processed_dir, 'metadata.json')}")
+        extractor.plot_sample_signals_by_class(df_train, raw_dir, plots_output_dir, max_samples=50)
