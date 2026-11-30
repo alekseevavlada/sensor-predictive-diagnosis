@@ -41,6 +41,7 @@ data:
     auto_label:
       amplitude_loss_sum_adc: 100
       amplitude_loss_component_adc: 50
+      # Опорный полуразмах (верхняя граница минус нижняя, делённое на 2).
       reference_amplitude_adc: {1: 800.25, 3: 692.5, 4: 397.5, 5: 528.5, 7: 569.5, 9: 553.0}
       adc_outlier_span_fraction: 0.95
       contamination_min_depth_adc: 40
