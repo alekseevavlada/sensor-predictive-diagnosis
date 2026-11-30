@@ -1,7 +1,7 @@
 {
   "class_counts": {
-    "0": 4790,
-    "1": 83,
+    "0": 4374,
+    "1": 492,
     "2": 6,
     "3": 1,
     "4": 0,
@@ -16,16 +16,67 @@
     "13": 0,
     "14": 0
   },
-  "unlabeled_rows": 0,
+  "unlabeled_rows": 7,
+  "adc_outliers": [
+    {
+      "archive": "truedata_020926.zip",
+      "episode": 2,
+      "part": 0,
+      "adc_outlier_channels": "1,3",
+      "adc_outlier_span_adc": 4086.0
+    },
+    {
+      "archive": "truedata_020926.zip",
+      "episode": 5,
+      "part": 13,
+      "adc_outlier_channels": "5,9",
+      "adc_outlier_span_adc": 3903.0
+    },
+    {
+      "archive": "truedata_020926.zip",
+      "episode": 7,
+      "part": 1,
+      "adc_outlier_channels": "4,7",
+      "adc_outlier_span_adc": 3903.0
+    },
+    {
+      "archive": "truedata_020926.zip",
+      "episode": 15,
+      "part": 8,
+      "adc_outlier_channels": "5,9",
+      "adc_outlier_span_adc": 3907.0
+    },
+    {
+      "archive": "truedata_020926.zip",
+      "episode": 18,
+      "part": 0,
+      "adc_outlier_channels": "4,7",
+      "adc_outlier_span_adc": 3907.0
+    },
+    {
+      "archive": "truedata_020926.zip",
+      "episode": 20,
+      "part": 255,
+      "adc_outlier_channels": "4,7",
+      "adc_outlier_span_adc": 3974.0
+    },
+    {
+      "archive": "truedata_220926.zip",
+      "episode": 2,
+      "part": 6,
+      "adc_outlier_channels": "4,7",
+      "adc_outlier_span_adc": 4086.0
+    }
+  ],
   "defect_counts": {
-    "contamination": 83,
+    "contamination": 492,
     "amplitude_loss": 6,
     "noise": 1,
     "phase_imbalance": 0
   },
   "cooccurrence_counts": {
     "contamination": {
-      "contamination": 83,
+      "contamination": 492,
       "amplitude_loss": 0,
       "noise": 0,
       "phase_imbalance": 0
@@ -53,8 +104,8 @@
     "contamination_min_depth_adc": {
       "min": 0.0,
       "median": 0.0,
-      "p99": 105.21000000000004,
-      "max": 368.0
+      "p99": 112.63999999999987,
+      "max": 377.0
     },
     "amplitude_loss_sum_adc": {
       "min": -354.5,
@@ -70,23 +121,23 @@
     },
     "noise_snr_db": {
       "min": 14.333574090381616,
-      "median": 24.848225161746484,
-      "p99": 28.69719572287079,
-      "max": 30.734270583699992
+      "median": 24.85145243344985,
+      "p99": 28.699073071029947,
+      "max": 30.734270583699995
     },
     "phase_deviation_deg": {
       "min": 0.0048250579207262945,
-      "median": 0.7084068267250387,
-      "p99": 2.4101714142867565,
-      "max": 3.4587468251592526
+      "median": 0.7085714991048349,
+      "p99": 2.4102999363068633,
+      "max": 3.4587468251592384
     }
   },
   "sensitivity_on_extracted_features": {
     "contamination_min_depth_adc": [
       {
-        "threshold": 100,
+        "threshold": 30,
         "defect_counts": {
-          "contamination": 65,
+          "contamination": 776,
           "amplitude_loss": 6,
           "noise": 1,
           "phase_imbalance": 0
@@ -94,9 +145,9 @@
         "combined_rows": 0
       },
       {
-        "threshold": 120,
+        "threshold": 50,
         "defect_counts": {
-          "contamination": 35,
+          "contamination": 358,
           "amplitude_loss": 6,
           "noise": 1,
           "phase_imbalance": 0
@@ -108,7 +159,7 @@
       {
         "threshold": 75,
         "defect_counts": {
-          "contamination": 83,
+          "contamination": 492,
           "amplitude_loss": 6,
           "noise": 1,
           "phase_imbalance": 0
@@ -118,7 +169,7 @@
       {
         "threshold": 125,
         "defect_counts": {
-          "contamination": 83,
+          "contamination": 492,
           "amplitude_loss": 6,
           "noise": 1,
           "phase_imbalance": 0
@@ -130,17 +181,17 @@
       {
         "threshold": 40,
         "defect_counts": {
-          "contamination": 83,
+          "contamination": 492,
           "amplitude_loss": 131,
           "noise": 1,
           "phase_imbalance": 0
         },
-        "combined_rows": 24
+        "combined_rows": 18
       },
       {
         "threshold": 60,
         "defect_counts": {
-          "contamination": 83,
+          "contamination": 492,
           "amplitude_loss": 0,
           "noise": 1,
           "phase_imbalance": 0
@@ -152,7 +203,7 @@
       {
         "threshold": 12.0,
         "defect_counts": {
-          "contamination": 83,
+          "contamination": 492,
           "amplitude_loss": 6,
           "noise": 0,
           "phase_imbalance": 0
@@ -162,7 +213,7 @@
       {
         "threshold": 18.0,
         "defect_counts": {
-          "contamination": 83,
+          "contamination": 492,
           "amplitude_loss": 6,
           "noise": 18,
           "phase_imbalance": 0
@@ -174,7 +225,7 @@
       {
         "threshold": 3.0,
         "defect_counts": {
-          "contamination": 83,
+          "contamination": 492,
           "amplitude_loss": 6,
           "noise": 1,
           "phase_imbalance": 1
@@ -184,7 +235,7 @@
       {
         "threshold": 7.0,
         "defect_counts": {
-          "contamination": 83,
+          "contamination": 492,
           "amplitude_loss": 6,
           "noise": 1,
           "phase_imbalance": 0

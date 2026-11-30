@@ -1,83 +1,43 @@
 {
+  "feature_scaling": "physical_thresholds",
   "features": [
-    "sin_DC_level",
-    "sin_expected_rms",
-    "sin_H2_amplitude",
-    "sin_H3_amplitude",
-    "sin_H4_amplitude",
-    "sin_H5_amplitude",
-    "sin_THD_percent",
-    "sin_THD_dB",
-    "sin_H1_amplitude",
-    "sin_H1_frequency",
-    "cos_DC_level",
-    "cos_expected_rms",
-    "cos_H2_amplitude",
-    "cos_H3_amplitude",
-    "cos_H4_amplitude",
-    "cos_H5_amplitude",
-    "cos_THD_percent",
-    "cos_THD_dB",
-    "cos_H1_amplitude",
-    "cos_H1_frequency",
-    "sin_mean",
-    "sin_median",
-    "sin_std",
-    "sin_variance",
-    "sin_RMS",
-    "sin_skewness",
-    "sin_kurtosis",
-    "sin_crest_factor",
-    "sin_zero_crossing_rate",
-    "sin_envelope_mean",
-    "sin_envelope_std",
-    "sin_envelope_max",
-    "sin_envelope_min",
-    "sin_envelope_variance",
-    "cos_mean",
-    "cos_median",
-    "cos_std",
-    "cos_variance",
-    "cos_RMS",
-    "cos_skewness",
-    "cos_kurtosis",
-    "cos_crest_factor",
-    "cos_zero_crossing_rate",
-    "cos_envelope_mean",
-    "cos_envelope_std",
-    "cos_envelope_max",
-    "cos_envelope_min",
-    "cos_envelope_variance",
-    "sin_thd_cv",
-    "sin_rms_cv",
-    "cos_thd_cv",
-    "cos_rms_cv",
-    "ellipse_center_x",
-    "ellipse_center_y",
-    "ellipse_rotation_angle_rad",
-    "ellipse_rotation_angle_deg",
-    "ellipse_ellipticity",
-    "ellipse_area",
-    "ellipse_perimeter",
-    "ellipse_fitting_quality",
-    "ellipse_amplitude_modulation",
-    "cross_correlation",
-    "amplitude_ratio"
+    "dip_depth",
+    "amplitude_loss",
+    "noise_ratio",
+    "phase_deviation"
   ],
   "explained_variance_ratio": [
-    0.23846180328297426,
-    0.1482211553180596
+    0.8907838848053259,
+    0.07844453336617367
   ],
   "class_counts": {
-    "0": 4790,
-    "1": 83,
+    "0": 4374,
+    "1": 492,
     "2": 6,
     "3": 1
   },
+  "pc1_ranges_by_class": {
+    "0": [
+      -0.24035123665467817,
+      0.7508480708054587
+    ],
+    "1": [
+      0.7619763077051258,
+      9.188628614748241
+    ],
+    "2": [
+      -0.224843942069007,
+      -0.22084255731649577
+    ],
+    "3": [
+      -0.22080747875579876,
+      -0.22080747875579876
+    ]
+  },
   "silhouette_by_class": {
-    "0": 0.2859091509201352,
-    "1": -0.5459593965835202,
-    "2": 0.7075998521099858,
+    "0": 0.6047337673445379,
+    "1": 0.44831198384324283,
+    "2": 0.962500852852734,
     "3": null
   }
 }
