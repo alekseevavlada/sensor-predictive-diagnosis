@@ -7,131 +7,74 @@
     "truedata_270826.zip"
   ],
   "archive_cv_folds": 5,
-  "model": "Histogram Boosting (15 leaves)",
-  "feature_set": "envelopes",
-  "oof_f1": 0.5818181818181818,
-  "probability_threshold": 0.14729947410851119,
-  "holdout_f1": 0.6621160409556314,
-  "holdout_f1_at_0_5": 0.5742574257425742,
-  "holdout_precision": 0.5705882352941176,
-  "holdout_recall": 0.7886178861788617,
+  "model": "Histogram Boosting + CatBoost",
+  "feature_set": "envelope_shape + envelope_all_new",
+  "oof_f1": 0.6342710997442454,
+  "probability_threshold": 0.22742857688786655,
+  "holdout_f1": 0.7266187050359713,
+  "holdout_f1_at_0_5": 0.5911330049261084,
+  "holdout_precision": 0.6516129032258065,
+  "holdout_recall": 0.8211382113821138,
+  "holdout_average_precision": 0.7628563262659592,
+  "holdout_confusion_matrix": [
+    [
+      1053,
+      54
+    ],
+    [
+      22,
+      101
+    ]
+  ],
   "holdout_support": {
     "Ideal": 1107,
     "Contamination": 123
   },
   "baseline_holdout_f1_at_0_5": {
-    "Random Forest": 0.17956656346749225,
-    "SVC": 0.18811881188118812,
-    "XGBoost": 0.016129032258064516
+    "Random Forest": 0.18404907975460122,
+    "SVC": 0.18782608695652173,
+    "XGBoost": 0.015873015873015872
   },
   "training_trials": [
-    {
-      "model": "Logistic Regression (C=0.1)",
-      "feature_set": "envelopes",
-      "threshold": 0.5834976900277653,
-      "oof_f1": 0.44874274661508706
-    },
-    {
-      "model": "Logistic Regression (C=0.1)",
-      "feature_set": "envelopes_and_classical",
-      "threshold": 0.5628276908876706,
-      "oof_f1": 0.4057724957555178
-    },
-    {
-      "model": "Logistic Regression (C=0.1)",
-      "feature_set": "envelopes_and_pair_maxima",
-      "threshold": 0.6619585085631786,
-      "oof_f1": 0.44967880085653106
-    },
-    {
-      "model": "Logistic Regression (C=1)",
-      "feature_set": "envelopes",
-      "threshold": 0.5803763549003609,
-      "oof_f1": 0.43384338433843384
-    },
-    {
-      "model": "Logistic Regression (C=1)",
-      "feature_set": "envelopes_and_classical",
-      "threshold": 0.6743267909846916,
-      "oof_f1": 0.40521564694082246
-    },
-    {
-      "model": "Logistic Regression (C=1)",
-      "feature_set": "envelopes_and_pair_maxima",
-      "threshold": 0.659649462940532,
-      "oof_f1": 0.4531410916580844
-    },
     {
       "model": "Histogram Boosting (15 leaves)",
       "feature_set": "envelopes",
       "threshold": 0.14729947410851119,
-      "oof_f1": 0.5818181818181818
+      "oof_f1": 0.5818181818181818,
+      "oof_ap": 0.5898376340588448
     },
     {
       "model": "Histogram Boosting (15 leaves)",
-      "feature_set": "envelopes_and_classical",
-      "threshold": 0.06911136325860484,
-      "oof_f1": 0.5663716814159292
+      "feature_set": "envelope_shape",
+      "threshold": 0.12325841105697888,
+      "oof_f1": 0.6318289786223278,
+      "oof_ap": 0.6658904716343458
     },
     {
-      "model": "Histogram Boosting (15 leaves)",
-      "feature_set": "envelopes_and_pair_maxima",
-      "threshold": 0.15857330704562414,
-      "oof_f1": 0.5639751552795031
+      "model": "CatBoost",
+      "feature_set": "envelope_all_new",
+      "threshold": 0.20740764543692394,
+      "oof_f1": 0.6066350710900474,
+      "oof_ap": 0.6091050565604706
     },
     {
-      "model": "Histogram Boosting (31 leaves)",
-      "feature_set": "envelopes",
-      "threshold": 0.1086634643322009,
-      "oof_f1": 0.5703324808184143
-    },
-    {
-      "model": "Histogram Boosting (31 leaves)",
-      "feature_set": "envelopes_and_classical",
-      "threshold": 0.04701734166396667,
-      "oof_f1": 0.5748373101952278
-    },
-    {
-      "model": "Histogram Boosting (31 leaves)",
-      "feature_set": "envelopes_and_pair_maxima",
-      "threshold": 0.11146762022295399,
-      "oof_f1": 0.5610062893081761
-    },
-    {
-      "model": "Extra Trees",
-      "feature_set": "envelopes",
-      "threshold": 0.27940717502500784,
-      "oof_f1": 0.5408271474019088
-    },
-    {
-      "model": "Extra Trees",
-      "feature_set": "envelopes_and_classical",
-      "threshold": 0.30781073438951884,
-      "oof_f1": 0.5293383270911362
-    },
-    {
-      "model": "Extra Trees",
-      "feature_set": "envelopes_and_pair_maxima",
-      "threshold": 0.3166015352877317,
-      "oof_f1": 0.5347222222222222
-    },
-    {
-      "model": "XGBoost",
-      "feature_set": "envelopes",
-      "threshold": 0.17211300134658813,
-      "oof_f1": 0.5683297180043383
-    },
-    {
-      "model": "XGBoost",
-      "feature_set": "envelopes_and_classical",
-      "threshold": 0.21641966700553894,
-      "oof_f1": 0.5806451612903226
-    },
-    {
-      "model": "XGBoost",
-      "feature_set": "envelopes_and_pair_maxima",
-      "threshold": 0.25606340169906616,
-      "oof_f1": 0.5500603136308806
+      "model": "Histogram Boosting + CatBoost",
+      "feature_set": "envelope_shape + envelope_all_new",
+      "threshold": 0.22742857688786655,
+      "oof_f1": 0.6342710997442454,
+      "oof_ap": 0.6668723228870801,
+      "members": [
+        {
+          "model": "Histogram Boosting (15 leaves)",
+          "feature_set": "envelope_shape",
+          "weight": 0.5
+        },
+        {
+          "model": "CatBoost",
+          "feature_set": "envelope_all_new",
+          "weight": 0.5
+        }
+      ]
     }
   ]
 }
